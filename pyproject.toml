@@ -1,0 +1,34 @@
+# Tooling configuration only. The backend is run from source (see README.md).
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["backend"]
+extend-exclude = ["extension/node_modules"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "B",        # bugbear
+    "UP",       # pyupgrade
+    "S",        # bandit (security)
+    "SIM",      # simplifications
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use bare asserts and deliberately contain hostile-looking strings.
+"backend/tests/**" = ["S101", "S105", "S106", "S108"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+filterwarnings = [
+    "error::pytest.PytestUnraisableExceptionWarning",
+    # Starlette 1.x nags that TestClient prefers `httpx2`; the project pins httpx on purpose.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]

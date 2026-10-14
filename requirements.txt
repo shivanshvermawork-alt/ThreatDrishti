@@ -1,0 +1,12 @@
+# Pinned to the latest stable releases as of 2026-10-14.
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+pydantic==2.14.1
+pydantic-settings==2.15.0
+sqlmodel==0.0.48
+pyjwt==2.15.1
+python-dotenv==1.2.4
+httpx==0.28.1
+pytest==9.1.1
+pytest-asyncio==1.4.0
+ruff==0.17.0

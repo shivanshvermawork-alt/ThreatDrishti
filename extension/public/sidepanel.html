@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>ThreatDrishtiAI</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M3 16c3.2-5.6 7.6-8.4 13-8.4S25.800 10.400 29 16c-3.200 5.600-7.600 8.400-13 8.400S6.200 21.600 3 16Z"
+                fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+          <circle cx="16" cy="16" r="4.2" fill="currentColor" />
+        </svg>
+        <div class="brand-text">
+          <h1>ThreatDrishti<span class="accent">AI</span></h1>
+          <p>Passive recon &middot; human approved</p>
+        </div>
+      </div>
+      <div id="status" class="status" data-state="connecting" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="status-label">Connecting</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="card" aria-labelledby="session-title">
+        <div class="card-head">
+          <h2 id="session-title">Session</h2>
+          <button id="reconnect" class="btn btn-ghost" type="button">Reconnect</button>
+        </div>
+        <p id="status-detail" class="muted small">Starting up&hellip;</p>
+        <dl class="kv" id="session-info">
+          <div><dt>Project</dt><dd id="info-project">&mdash;</dd></div>
+          <div><dt>Session</dt><dd id="info-session" class="mono">&mdash;</dd></div>
+          <div><dt>Server</dt><dd id="info-server">&mdash;</dd></div>
+          <div><dt>Protocol</dt><dd id="info-protocol">&mdash;</dd></div>
+        </dl>
+        <div class="tools">
+          <h3>Read-only tool whitelist</h3>
+          <ul id="tool-list" class="chips" aria-label="Whitelisted tools">
+            <li class="chip chip-empty">available after handshake</li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="queue-title">
+        <div class="card-head">
+          <h2 id="queue-title">Review queue</h2>
+          <span id="queue-count" class="badge" title="Findings awaiting your decision">0</span>
+        </div>
+        <div id="review-list" class="review-list">
+          <div class="empty">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 4.600 3.200 8.700 8 10 4.800-1.300 8-5.400 8-10V6l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m8.500 12 2.500 2.500 4.500-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <p><strong>Nothing to review</strong></p>
+            <p class="muted small">Findings from the agent will appear here. Nothing is reported until you approve it.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card log-card" aria-labelledby="log-title">
+        <div class="card-head">
+          <h2 id="log-title">Live log</h2>
+          <div class="log-controls">
+            <label class="check"><input id="hide-heartbeats" type="checkbox" /> hide heartbeats</label>
+            <button id="clear-log" class="btn btn-ghost" type="button">Clear</button>
+          </div>
+        </div>
+        <ol id="log" class="log" role="log" aria-live="off" aria-label="Protocol message log"></ol>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span class="pill">Read-only</span>
+      <span class="pill">Scope-enforced</span>
+      <span class="pill">Human-in-the-loop</span>
+    </footer>
+
+    <!-- Review card layout, cloned by the Reviewer UI in a later phase. -->
+    <template id="review-card-template">
+      <article class="review-card" data-severity="unknown">
+        <header>
+          <span class="sev"></span>
+          <h3 class="title"></h3>
+          <span class="conf" title="Confidence is computed from evidence, not from the model"></span>
+        </header>
+        <p class="summary"></p>
+        <ul class="evidence"></ul>
+        <footer>
+          <button class="btn btn-reject" type="button">Reject</button>
+          <button class="btn btn-approve" type="button">Approve</button>
+        </footer>
+      </article>
+    </template>
+
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

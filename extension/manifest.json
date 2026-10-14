@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "ThreatDrishtiAI",
+  "version": "0.1.0",
+  "description": "Passive, read-only, human-approved web threat reconnaissance. Side-panel client for the ThreatDrishtiAI backend.",
+  "minimum_chrome_version": "116",
+
+  "_comment_key": "Public key only. It pins the extension ID (jobgkjliebahfknejfcfapcgimfhcpdp) so the backend's CORS/WebSocket origin allow-list is identical on every machine. build.mjs strips every key that starts with _comment before writing dist/manifest.json.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzcXYYt2jb9XZgmgzAmmJ8YaJtigrd2EdctTKS9PCmbNOOEtgzIBetlGohKhuSTxAhZAJHCcVy8HTTNc4rrJ9ZwKUx1smN1Dqf9NX13pN7dGU+Pk2EKlgmXHaRB16eytz8c//SDPKXclNiKVAFA38I2ffop4ofELkhAP+rsu7MlZCfKiDDhm0yRlpO6tXChdONlGlAcw/hXolKEVxFrY0+UXghHHauzFYTXmKOGEETPIZbuf890DYxaFZkGFYclrhkpHxpcm37X9536lZe7YuByB57jiuXJQFVDifQV+MFEFp82+LqwzdClcAHsFqtR0EyUb8WQe6rmTdUpCZ8vMgYwIDAQAB",
+
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+
+  "action": {
+    "default_title": "Open ThreatDrishtiAI",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+
+  "permissions": ["sidePanel", "storage", "activeTab", "webRequest"],
+
+  "_comment_host_permissions": "Phase 1 only needs to reach the local backend. Target-site access is NOT granted here: from Phase 4 the extension asks for each in-scope domain at runtime via optional_host_permissions, so the granted host list is always narrowed to the project's scope config instead of <all_urls>.",
+  "host_permissions": ["http://localhost:8000/*", "http://127.0.0.1:8000/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+
+  "_comment_csp": "No remote code: scripts only from the extension package, no eval, no inline script. connect-src is limited to the local backend.",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self' http://localhost:8000 ws://localhost:8000 http://127.0.0.1:8000 ws://127.0.0.1:8000"
+  }
+}

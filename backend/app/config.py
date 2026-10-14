@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
     nvd_api_key: SecretStr = SecretStr("")
 
+    # Recon tools (Phase 3): "fixture" reads evaluation/fixtures only; "live" calls the approved
+    # third-party APIs (never the target).
+    recon_mode: Literal["fixture", "live"] = "fixture"
+    shodan_api_key: SecretStr = SecretStr("")
+    censys_api_id: SecretStr = SecretStr("")
+    censys_api_secret: SecretStr = SecretStr("")
+
     # Auth
     jwt_secret: SecretStr = SecretStr("")
     session_ttl_seconds: int = Field(default=1800, ge=60, le=86_400)

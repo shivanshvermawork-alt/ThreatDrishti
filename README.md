@@ -10,15 +10,15 @@ Safety is enforced in code, not prompts: the agent has exactly four read-only to
 checked against a server-side scope, and a CVE can only be shown if a deterministic version-range
 match found it. Full design: [`docs/SPEC.md`](docs/SPEC.md).
 
-**Status: Phase 0 + Phase 1 (skeleton).** Spec, backend (auth, WebSocket, DB, scope, sanitizer,
-tool registry with stubs, safety tests) and the side-panel shell are working. No agent, NVD matcher
-or recon tools yet.
+**Status: Phase 2 done** (see the Phase 2 section below). Spec, backend skeleton, local NVD mirror
+with a rule-based CPE version matcher and a real `nvd_cve_search` tool are working. Phases 3 and 4
+are described in their own sections as they land.
 
 | Phase | Scope |
 |-------|-------|
 | 0 | Structure and written spec - done |
 | 1 | Working skeleton - done |
-| 2 | NVD sync + CVE matcher, real tools (fingerprint, crt.sh, Shodan/Censys), confidence calculator |
+| 2 | NVD sync + CVE matcher + `nvd_cve_search` - done |
 | 3 | ReAct agent loop with the LLM (Gemini or mock) |
 | 4 | Full extension: passive capture, scope handling, review cards |
 | 5 | Staging benchmark and evaluation |
@@ -99,11 +99,57 @@ Invoke-RestMethod -Method Put -Uri http://127.0.0.1:8000/api/projects/default/sc
 
 Only inspect systems you own or are explicitly authorised to test.
 
+## Phase 2: local NVD database and the CVE matcher
+
+Every CVE the system surfaces comes from a **rule-based CPE version-range match against a local
+NVD database**. No model decides whether a CVE applies (SPEC section 5).
+
+```powershell
+# One-time: download CVEs for the benchmark products plus extras (about 5 minutes with NVD_API_KEY in
+# .env, much longer without). --save-snapshot also keeps the raw JSON in data
+vd_snapshot\.
+cd backend
+..\.venv\Scripts\python.exe -m app.nvd sync --save-snapshot
+..\.venv\Scripts\python.exe -m app.nvd status
+```
+
+```powershell
+# Ask the matcher about a version (reads the local database only)
+..\.venv\Scripts\python.exe -m app.nvd lookup apache http_server 2.4.49
+..\.venv\Scripts\python.exe -m app.nvd lookup apache log4j 2.17.1 --max-results 50
+..\.venv\Scripts\python.exe -m app.nvd lookup apache http_server unknown   # -> needs_version
+
+# Rebuild a database from saved snapshots without any network access
+..\.venv\Scripts\python.exe -m app.nvd load-snapshot
+```
+
+- `app/clients/nvd_client.py` - the only NVD caller: API 2.0, `apiKey` header, pagination, rate
+  limiting with backoff, timeouts.
+- `app/grounding/versions.py` - version ordering (rules documented in the file and SPEC 5.7).
+- `app/grounding/cpe_matcher.py` - pure matcher: ranges, exact versions, wildcards, OR/AND/"running
+  on"/negate configurations, verdicts that name the rule and the bound that fired.
+- `app/tools/nvd_cve_search.py` - the real tool over the local database.
+- `app/grounding/explain_index.py` - optional FTS5 text index; explanation context only, never a verdict.
+- Unknown or missing versions never match (`needs_version`). A product that was never synced reports
+  `no_data`, which is not the same as "no vulnerabilities".
+
+Tests: `pytest` runs unit tests on small **synthetic** fixtures (invented `acme` products and
+`CVE-2099-*` ids) and, when `data
+vd_snapshot\` exists, the **golden tests** in
+`backend	ests\golden\` against the real data. Without a snapshot the golden tests skip and tell you
+the command to create it. Candidate CVE ids live in `golden\expected_cves.json` ("TO BE VERIFIED
+against NVD"); mismatches show up as xfail with the differences. After a run with a snapshot,
+`backend	ests\golden\golden_report.md` holds the results table.
+
 ## Layout
 
 ```
 backend/app/        FastAPI app: main, config, db, models, schemas, security, scope, ws
-backend/app/tools/  registry.py (the gate) + four stub tools
+backend/app/tools/  registry.py (the gate) + the four whitelisted tools
+backend/app/clients/ approved outbound API clients (NVD so far)
+backend/app/grounding/ CPE matcher, version ordering, NVD lookup
+backend/app/nvd/    NVD mirror: ingest, snapshots, sync, CLI
+data/nvd_snapshot/  raw NVD JSON saved by `sync --save-snapshot`
 backend/tests/      pytest suite incl. test_safety_contracts.py
 extension/          TypeScript MV3 extension (esbuild -> extension/dist)
 docs/SPEC.md        the written specification

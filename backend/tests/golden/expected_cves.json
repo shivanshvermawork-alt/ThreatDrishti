@@ -1,0 +1,71 @@
+{
+  "_status": "TO BE VERIFIED against NVD. These are CANDIDATES taken from docs/SPEC.md and the project brief, not ground truth. A mismatch is reported as an xfail with the exact differences so a human can check NVD; it does not fail the suite. Hard (always-enforced) checks live in test_golden.py and are rule based.",
+  "cases": [
+    {
+      "id": "apache-2.4.49",
+      "vendor": "apache", "product": "http_server", "version": "2.4.49",
+      "must_include": ["CVE-2021-41773"],
+      "report_only": ["CVE-2021-42013"],
+      "must_exclude": [],
+      "note": "CVE-2021-42013 may also affect 2.4.49; the data decides and the report records it."
+    },
+    {
+      "id": "apache-2.4.51",
+      "vendor": "apache", "product": "http_server", "version": "2.4.51",
+      "must_include": [],
+      "report_only": [],
+      "must_exclude": ["CVE-2021-41773", "CVE-2021-42013"]
+    },
+    {
+      "id": "log4j-2.14.1",
+      "vendor": "apache", "product": "log4j", "version": "2.14.1",
+      "must_include": ["CVE-2021-44228"],
+      "report_only": [],
+      "must_exclude": []
+    },
+    {
+      "id": "log4j-2.17.1",
+      "vendor": "apache", "product": "log4j", "version": "2.17.1",
+      "must_include": [],
+      "report_only": [],
+      "must_exclude": ["CVE-2021-44228"]
+    },
+    {
+      "id": "T2-nginx-1.20.0",
+      "vendor": "f5", "product": "nginx", "version": "1.20.0",
+      "must_include": ["CVE-2021-23017"],
+      "report_only": [],
+      "must_exclude": []
+    },
+    {
+      "id": "T3-tomcat-9.0.30",
+      "vendor": "apache", "product": "tomcat", "version": "9.0.30",
+      "must_include": ["CVE-2020-1938"],
+      "report_only": [],
+      "must_exclude": []
+    },
+    {
+      "id": "T4-jquery-3.4.1",
+      "vendor": "jquery", "product": "jquery", "version": "3.4.1",
+      "must_include": ["CVE-2020-11022", "CVE-2020-11023"],
+      "report_only": [],
+      "must_exclude": []
+    },
+    {
+      "id": "T5-jquery-3.7.1",
+      "vendor": "jquery", "product": "jquery", "version": "3.7.1",
+      "must_include": [],
+      "report_only": [],
+      "must_exclude": [],
+      "expect_none": true
+    }
+  ],
+  "never_for": [
+    {
+      "cve": "CVE-2021-44228",
+      "label": "Log4Shell",
+      "products": [["apache", "http_server"], ["php", "php"]],
+      "versions": ["2.4.49", "2.4.51", "2.4.7", "7.4.3", "8.0.0", "5.6.0"]
+    }
+  ]
+}

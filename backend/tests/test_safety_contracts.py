@@ -246,13 +246,14 @@ class TestSourceScan:
             "clients/censys_client.py",
         } == APPROVED_HTTP_CLIENT_MODULES
 
-    def test_no_http_client_module_exists_in_phase_1(self) -> None:
+    def test_only_the_nvd_http_client_exists_so_far(self) -> None:
+        """Phase 2 adds clients one at a time. Extend this set in the change that adds each."""
         existing = {
             p.relative_to(BACKEND_APP).as_posix()
             for p in all_app_modules()
             if p.relative_to(BACKEND_APP).as_posix() in APPROVED_HTTP_CLIENT_MODULES
         }
-        assert existing == set(), "Phase 1 must not contain outbound client code"
+        assert existing == {"clients/nvd_client.py"}
 
 
 # ---------------------------------------------------------------------------------------------

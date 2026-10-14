@@ -137,7 +137,6 @@ class TestCalling:
             ("fingerprint_technologies", {"url": "https://example.com/"}),
             ("crt_sh_lookup", {"domain": "example.com"}),
             ("exposure_lookup", {"host": "10.0.0.5"}),
-            ("nvd_cve_search", {"vendor": "apache", "product": "http_server", "version": "2.4.49"}),
         ],
     )
     async def test_every_stub_returns_a_clear_not_implemented_result(

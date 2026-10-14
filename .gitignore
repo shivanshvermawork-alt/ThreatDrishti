@@ -28,3 +28,11 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Written by the golden tests when a snapshot is present
+backend/tests/golden/golden_report.md
+backend/tests/golden/.cache/
+
+# Raw NVD snapshots (large, regenerable with: python -m app.nvd sync --save-snapshot)
+data/nvd_snapshot/*.json
+data/nvd_snapshot/*.json.tmp

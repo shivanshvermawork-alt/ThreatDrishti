@@ -1,6 +1,6 @@
 # ThreatDrishtiAI - Specification
 
-Status: **v0.1 (Phase 0)**. Code in Phases 1-5 conforms to this document; if code and spec disagree,
+Status: **v0.2 (Phase 2: NVD mirror, matcher, nvd_cve_search)**. Code in Phases 1-5 conforms to this document; if code and spec disagree,
 fix one of them in the same change. `backend/tests/test_safety_contracts.py` already checks parts of
 this file against the code (the tool whitelist, for example).
 
@@ -119,9 +119,14 @@ Return CVEs whose NVD configuration data covers a product and version, using the
 | | |
 |---|---|
 | **Input** | `vendor: str`, `product: str`, `version: str`, `max_results: int` (1-100, default 25). Values are normalized to lowercase CPE tokens. |
-| **Output** | `matches: list[{ cve_id: str, cvss_v3_score: float\|null, severity: str\|null, published: datetime, summary: str, matched_criteria: str, version_range: { start_including, start_excluding, end_including, end_excluding: str\|null } }]`, `nvd_data_as_of: datetime\|null`. |
-| **Reads** | The local SQLite NVD 2.0 mirror only. Populated by a separate sync job (Phase 2) through the approved client `backend/app/clients/nvd_client.py`; the tool itself never calls NVD. |
+| **Output** | `lookup_status: "ok"\|"needs_version"\|"no_data"`, `matches: list[{ cve_id, cvss_v3_score: float\|null, severity: str\|null, published, summary (the NVD description), matched_criteria, version_range: { start_including, start_excluding, end_including, end_excluding: str\|null }, matched_rule: { criteria, rule_id, kind: "exact"\|"range"\|"any_version", checks: [{ bound, limit, satisfied }] }, unverified_conditions: [str], source: "nvd_local" }]`, `total_matches`, `truncated`, `uncomparable_candidates`, `product_in_database`, `source: "nvd_local"`, `nvd_data_as_of: datetime\|null` (when this product was last loaded), `queried_at`. |
+| **Reads** | The local SQLite NVD 2.0 mirror only. Populated by a separate sync job (`python -m app.nvd sync`) through the approved client `backend/app/clients/nvd_client.py`; the tool itself never calls NVD. |
 | **Network** | **Sends no packets to the target and none at all** - local database query. |
+
+Notes: `needs_version` means no concrete version was supplied; nothing is matched (section 5).
+`no_data` means the product was never synced - this is **not** the same as "no vulnerabilities".
+`unverified_conditions` lists "running on" platform CPEs that the CVE additionally requires and that
+cannot be observed (a *conditional match*, section 5.7).
 
 ---
 
@@ -254,6 +259,21 @@ SQLite in WAL mode via SQLModel. Timestamps are stored UTC.
 | `action` | str | e.g. `session_issued`, `ws_connected`, `hello`, `telemetry_received`, `telemetry_rejected`, `protocol_error`, `ws_disconnected`. |
 | `detail` | JSON | Sanitized. Never contains cookie or authorization values. |
 
+**NVD mirror** (Phase 2; filled by `python -m app.nvd sync` or `load-snapshot`, read by the matcher)
+
+| Table | Columns |
+|-------|---------|
+| `cve` | `id` (PK, `CVE-YYYY-NNNN`), `description` (English), `published`, `last_modified`, `vuln_status`, `cvss_v3_score`, `cvss_v3_severity`, `cvss_v3_vector` (v3.1 preferred over v3.0, NVD "Primary" over "Secondary"; v2 and v4 are ignored), `references_json`, `ingested_at`. |
+| `cpe_match` | one row per `cpeMatch`: `cve_id` (FK), `config_index`, `node_index`, `config_operator`, `node_operator`, `node_negate` (the configuration tree position), `match_criteria_id`, `criteria`, `vendor`, `product`, `version` (parsed from `criteria`), `version_start_including`, `version_start_excluding`, `version_end_including`, `version_end_excluding`, `vulnerable`. Index `ix_cpe_match_vendor_product (vendor, product)`. |
+| `nvd_sync_state` | PK `(vendor, product)`: `synced_at`, `source` (`api`\|`snapshot`), `cve_count`, `match_count`. Source of `nvd_data_as_of`. |
+| `cve_fts` | FTS5 virtual table over CVE descriptions (section 5.8). Explanation context only. |
+
+Sync scope: only the benchmark products plus a few extras (`app/nvd/products.py`), never the whole NVD.
+Each product is fetched with `virtualMatchString=cpe:2.3:a:<vendor>:<product>`, ingested atomically,
+and CVEs of that product that NVD no longer returns are removed from its rows. Offline snapshots
+(`data/nvd_snapshot/<vendor>__<product>.json`, saved with `sync --save-snapshot`) reload with
+`load-snapshot` and need no network or key.
+
 **Scope config** (stored on `Project`)
 
 ```json
@@ -269,7 +289,7 @@ Semantics are in [section 9.1](#91-scope-semantics). An empty scope allows nothi
 
 > **A CVE is surfaced only if it passes a rule-based CPE version-range match against the local NVD
 > database. The LLM may explain the evidence; it never decides whether a CVE applies.**
-> (Implemented in Phase 2. Specified here so nothing is built against a different assumption.)
+> (Implemented in Phase 2.)
 
 Procedure, all in deterministic Python:
 
@@ -291,6 +311,60 @@ Procedure, all in deterministic Python:
    `hallucinated_cve_dropped` is written. `Finding.cve_id` is only assigned from matcher output and
    must reference an existing row of the local NVD table.
 6. Severity and score shown on a card are copied from the NVD record.
+
+### 5.7 Matcher details (Phase 2)
+
+Implemented in `backend/app/grounding/cpe_matcher.py` and `versions.py` (pure, no network, never
+raises); the database side is `grounding/nvd_lookup.py`.
+
+**Version ordering** (full table in the `versions.py` docstring):
+
+- Release = dot-separated integers, compared numerically; trailing zeros are insignificant
+  (`2.4 == 2.4.0`); leading `v` and `+build` metadata are ignored.
+- Qualifier words rank `dev/snapshot < alpha < beta < milestone(m) / pre / preview < rc/cr < (none /
+  final / ga) < sp / patch / update`. So `2.17.0-rc1 < 2.17.0` and `10.0.0-M1 < 10.0.0 < 1.0-sp1`-style
+  post releases sort after the release.
+- A letter glued to the release is a post-release patch letter (`1.0.1 < 1.0.1a < 1.0.1f < 1.0.2`,
+  OpenSSL's `z < za < zh`). `1.0b1` is "beta 1" instead.
+- Anything else (`2.4.x`, `latest`, wildcards, doubled separators, Unicode digits, over-long input)
+  cannot be ordered: the entry is **not** a match and the CVE is counted as `uncomparable`.
+
+**Rule evaluation**: a concrete criteria version must equal the observed one (a concrete `update`
+field such as `beta1` is appended as a qualifier); `*` with bounds must satisfy every present bound
+(inclusive/exclusive as named); `*` without bounds covers every version; `-` never matches.
+
+**Unknown version**: `None`, empty, `unknown`, `n/a`, `*`, `-` give `needs_version` and **never** a
+match, even for a rule that covers all versions.
+
+**Configuration trees**: configurations are OR-ed; within one, nodes combine with the configuration
+operator and rules with the node operator; `negate` flips a node and anything inside a negated node
+is never evidence. Only rules with `vulnerable = true` and exactly the observed vendor and product
+can fire. Rules with `vulnerable = false` ("running on" platforms) cannot be observed, so a CVE
+whose only route to a match goes through them is a **conditional match**: `status = "match"` with
+the platform CPEs listed as `conditions` / `unverified_conditions`. The human reviewer sees them.
+
+**Verdict**: `{ status: match | no_match | needs_version | uncomparable, cve_id, fired: [{ criteria,
+rule_id, config_index, node_index, kind, checks: [{ bound, limit, satisfied }] }], conditions,
+reason }`. `fired` names the `cpe_match` row and every bound that was checked.
+
+**Known limits**: CPE attributes other than vendor, product, version and update (target software,
+software edition, language...) are ignored, so a rule for `nginx plus` can match an open-source
+`nginx` observation. Vendor naming in NVD is inconsistent (nginx is `f5:nginx` for most CVEs and
+`nginx:nginx` for 2): callers that map a technology to a CPE must try every plausible pair
+(section 5.9). NVD "vulnerable" ranges say "affected version", not "exploitable".
+
+### 5.8 Explanation index (Phase 2, optional)
+
+`cve_fts` (SQLite FTS5, `grounding/explain_index.py`) indexes CVE descriptions so later phases can
+fetch text to *explain* a finding. **Retrieval never affects a verdict**: the index is not imported
+by the matcher or the gate, queries are sanitised, and a test enforces the import rule. If SQLite has
+no FTS5 the index is simply absent.
+
+### 5.9 Technology to CPE mapping
+
+`fingerprint_technologies` (Phase 3) maps what it recognises to an ordered list of candidate
+`(vendor, product)` pairs from its own rule file. The agent queries `nvd_cve_search` for each pair;
+results are merged by CVE id. It never invents a pair and never guesses a version.
 
 What the rule does **not** claim: that a match means the target is exploitable. It means the observed
 version lies inside a range NVD lists as affected. Back-ported distribution patches, disabled
@@ -335,18 +409,23 @@ that hallucinated CVEs are impossible by construction (expected: 0).
 Five locally hosted staging targets with **pinned** versions, run in containers on the author's own
 machine (Docker image tags are indicative and are finalized in Phase 5).
 
-> **Every ground-truth entry below is a candidate written before the NVD database exists. All of them
-> are to be verified against NVD in Phase 2.** Where the author was not certain, the entry is `TBD`.
-> The expected set is only final once the matcher's output has been checked by hand against the NVD
-> records.
+> **Status of the entries below (updated in Phase 2).** The candidate IDs written in Phase 0 were
+> checked by running the matcher over the real NVD snapshot loaded on 2026-10-14
+> (`python -m app.nvd sync --save-snapshot`). "Matcher output" means: that is what the rule-based
+> match returns for the pinned version in that snapshot. It is **not yet hand-reviewed** against the
+> NVD web pages; treat each row as "confirmed by data, pending human spot check". Anything the data
+> did not settle is `TBD`. The counts are the full matcher result (every CVE whose NVD range covers
+> the version); the headline IDs are the ones the benchmark names explicitly. The tests that check
+> this live in `backend/tests/golden/` (candidate IDs in `expected_cves.json`, marked "TO BE
+> VERIFIED against NVD").
 
-| # | Target | Pinned versions | Expected CVEs (candidate) | Status |
-|---|--------|-----------------|---------------------------|--------|
-| T1 | Apache HTTP Server | httpd 2.4.49 (`httpd:2.4.49`) | CVE-2021-41773 | to be verified against NVD in Phase 2 |
-| T2 | nginx | nginx 1.20.0 (`nginx:1.20.0`) | CVE-2021-23017 | to be verified against NVD in Phase 2 |
-| T3 | Apache Tomcat | Tomcat 9.0.30 (`tomcat:9.0.30`) | CVE-2020-1938 (further entries TBD) | to be verified against NVD in Phase 2 |
-| T4 | Static site on a current nginx serving old front-end libraries | jQuery 3.4.1, Bootstrap 3.3.7 | jQuery: CVE-2020-11022, CVE-2020-11023. Bootstrap: TBD | to be verified against NVD in Phase 2 |
-| T5 | Control: fully patched, nothing known to be vulnerable | current stable nginx, jQuery 3.7.1 | none expected (any finding is a false positive to investigate) | to be verified against NVD in Phase 2 |
+| # | Target | Pinned versions | Matcher output on the snapshot | Status |
+|---|--------|-----------------|--------------------------------|--------|
+| T1 | Apache HTTP Server | httpd 2.4.49 (`httpd:2.4.49`) | 88 CVEs incl. CVE-2021-41773 **and CVE-2021-42013** (both through exact `2.4.49` entries). 2.4.51 returns neither. | confirmed by data, spot check pending |
+| T2 | nginx | nginx 1.20.0 (`nginx:1.20.0`) | CPE vendor `f5`, product `nginx`: 6 CVEs incl. CVE-2021-23017 (range 0.6.18 to before 1.20.1). `nginx:nginx` has only 2 CVEs and none match. | confirmed by data, spot check pending |
+| T3 | Apache Tomcat | Tomcat 9.0.30 (`tomcat:9.0.30`) | 77 CVEs incl. CVE-2020-1938 (range 9.0.0 to before 9.0.31). | confirmed by data, spot check pending |
+| T4 | Static site on a current nginx serving old front-end libraries | jQuery 3.4.1, Bootstrap 3.3.7 | jQuery 3.4.1: CVE-2020-11022, CVE-2020-11023. Bootstrap 3.3.7 (`getbootstrap:bootstrap`): CVE-2016-10735, CVE-2018-14040, CVE-2018-14042, CVE-2018-20676, CVE-2018-20677, CVE-2019-8331. The nginx version for this target is `TBD` (Phase 5). | confirmed by data, spot check pending |
+| T5 | Control: fully patched, nothing known to be vulnerable | current stable nginx, jQuery 3.7.1 | jQuery 3.7.1: 0 CVEs. nginx: version `TBD` until the image tag is pinned in Phase 5, so the control's nginx expectation is `TBD`. | jQuery part confirmed; nginx part TBD |
 
 Notes:
 

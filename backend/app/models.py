@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Column
+from sqlalchemy import JSON, Column, Index
 from sqlmodel import Field, SQLModel
 
 
@@ -90,3 +90,69 @@ class AuditLog(SQLModel, table=True):
     actor: str = Field(max_length=16)
     action: str = Field(max_length=64, index=True)
     detail: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+
+
+# --------------------------------------------------------------------------- local NVD mirror
+#
+# Filled by `python -m app.nvd sync` / `load-snapshot` (Phase 2) and read by the CPE matcher.
+# These tables are the only CVE authority (docs/SPEC.md sections 1.2 and 5).
+
+
+class Cve(SQLModel, table=True):
+    """One NVD CVE record. ``id`` is the CVE id, e.g. ``CVE-2021-44228``."""
+
+    __tablename__ = "cve"
+
+    id: str = Field(primary_key=True, max_length=32)
+    description: str = Field(default="")
+    published: datetime | None = Field(default=None)
+    last_modified: datetime | None = Field(default=None)
+    vuln_status: str | None = Field(default=None, max_length=32, index=True)
+    cvss_v3_score: float | None = Field(default=None)
+    cvss_v3_severity: str | None = Field(default=None, max_length=16)
+    cvss_v3_vector: str | None = Field(default=None, max_length=128)
+    references_json: list[Any] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    ingested_at: datetime = Field(default_factory=utcnow)
+
+
+class CpeMatch(SQLModel, table=True):
+    """One ``cpeMatch`` entry of a CVE's applicability configuration.
+
+    ``config_index`` / ``node_index`` and the operators preserve the configuration tree so the
+    matcher can evaluate AND ("running on") configurations. ``vendor`` / ``product`` / ``version``
+    are parsed from ``criteria`` (unescaped, as written in the CPE; ``*`` any, ``-`` n/a).
+    """
+
+    __tablename__ = "cpe_match"
+    __table_args__ = (Index("ix_cpe_match_vendor_product", "vendor", "product"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    cve_id: str = Field(foreign_key="cve.id", index=True, max_length=32)
+    config_index: int = Field(default=0)
+    node_index: int = Field(default=0)
+    config_operator: str | None = Field(default=None, max_length=8)
+    node_operator: str = Field(default="OR", max_length=8)
+    node_negate: bool = Field(default=False)
+    match_criteria_id: str | None = Field(default=None, max_length=64)
+    criteria: str = Field(max_length=512)
+    vendor: str = Field(max_length=128)
+    product: str = Field(max_length=128)
+    version: str = Field(default="*", max_length=128)
+    version_start_including: str | None = Field(default=None, max_length=128)
+    version_start_excluding: str | None = Field(default=None, max_length=128)
+    version_end_including: str | None = Field(default=None, max_length=128)
+    version_end_excluding: str | None = Field(default=None, max_length=128)
+    vulnerable: bool = Field(default=True)
+
+
+class NvdSyncState(SQLModel, table=True):
+    """When each (vendor, product) was last loaded, and from where. Feeds ``nvd_data_as_of``."""
+
+    __tablename__ = "nvd_sync_state"
+
+    vendor: str = Field(primary_key=True, max_length=128)
+    product: str = Field(primary_key=True, max_length=128)
+    synced_at: datetime = Field(default_factory=utcnow)
+    source: str = Field(default="api", max_length=16)  # "api" | "snapshot"
+    cve_count: int = Field(default=0)
+    match_count: int = Field(default=0)

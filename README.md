@@ -26,6 +26,80 @@ switch, and advisory export are working. Each phase has its own section below.
 | 6 | Benchmark harness: Docker targets, independent ground truth, precision/recall, hallucination baseline, adversarial suite - done (Docker part written, not run) |
 | 7 | Report assets, claims table, demo script, verify-all script - done |
 
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser["Chrome (your browser)"]
+        W["Service worker<br/>observe-only webRequest<br/>scope filter + redaction"]
+        P["Side panel<br/>live stream, review cards,<br/>kill switch, export"]
+        W -- "telemetry (in-scope only)" --> P
+    end
+    subgraph Backend["FastAPI backend (127.0.0.1)"]
+        A["Auth + scope validator"]
+        L["ReAct loop<br/>max 5 rounds, 4 read-only tools"]
+        G["CVE gate + matcher"]
+        DB[("SQLite: NVD mirror,<br/>findings, append-only audit log")]
+        A --> L --> G --> DB
+    end
+    M["LLM (mock or Gemini)<br/>advisory only"]
+    X["NVD snapshot - crt.sh -<br/>Shodan/Censys (fixed hosts)"]
+    P <-- "WebSocket + REST (bearer token)" --> A
+    L <-- "sanitised, fenced data" --> M
+    G --- X
+    T["Target site"]
+    T -. "the page you already load" .-> W
+```
+
+The backend never connects to a target. Targets only talk to your own browser; what the backend sees is the
+redacted telemetry. Full design: [`docs/SPEC.md`](docs/SPEC.md).
+
+## Quickstart
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1           # once: venv, dependencies, .env from the template
+cd backend; ..\.venv\Scripts\python.exe -m app.nvd load-snapshot; cd ..    # NVD data from data
+vd_snapshot (or run `sync`)
+cd extension; npm run build; cd ..                              # then load extension\dist in chrome://extensions
+powershell -ExecutionPolicy Bypass -File .\scripts\demo_prep.ps1   # backend in fixture mode + a demo page; prints the pairing token
+```
+
+Then follow [`docs/DEMO.md`](docs/DEMO.md). To check everything at once:
+`powershell -ExecutionPolicy Bypass -File .\scriptserify_all.ps1`. Numbers: [`docs/RESULTS.md`](docs/RESULTS.md);
+every claim and its status: [`docs/CLAIMS_VS_EVIDENCE.md`](docs/CLAIMS_VS_EVIDENCE.md).
+
+## Safety model
+
+What the system **cannot** do, and the test that fails if that changes:
+
+| It cannot ... | Because | Proved by |
+|---------------|---------|-----------|
+| run any tool beyond four read-only ones | the registry refuses anything else and freezes at start-up | `backend	ests	est_safety_contracts.py` |
+| send a packet to a target | only five fixed API hosts are reachable, through one guard; no sockets, subprocesses or scanners in `backend/app` | `test_safety_contracts.py`, `test_egress.py` |
+| act on a host outside the scope | scope is checked on every telemetry message and every tool call, by the backend | `test_scope.py`, `test_phase5_flow.py` |
+| report a CVE the matcher does not support | findings are built from the database through the gate; model text is scrubbed | `test_agent_loop.py`, adversarial suite in `docs\RESULTS.md` |
+| let the model set confidence or approve a finding | confidence is computed; only a human `review_decision` changes a finding | `test_agent_basics.py`, `test_agent_ws.py` |
+| leak cookie values, tokens or custom headers | redaction and a header allow-list run in the browser | `extension	estsedact.test.ts`, `telemetry.test.ts` |
+| block or change a request, or ask for all sites | observe-only listeners; no `webRequestBlocking`, no `<all_urls>`, no extra permission | `extension	ests\manifest.test.ts`, `test_extension_contract.py` |
+| export unapproved findings | the export query and builders only take `approved` | `test_phase5_flow.py` |
+| keep working after the kill switch | listeners removed, socket closed, state persisted | `killswitch.test.ts`, `capture.test.ts`, `test_phase5_flow.py` |
+| be used without the token | every REST route except `/health` needs it; a test scans the routes | `test_rest_auth.py` |
+
+## Limitations (honest list)
+
+- A match means "this version is in a range NVD lists as affected", not "exploitable". Back-ported patches,
+  disabled features and distribution packaging can make it a false positive; some matches are **conditional** on a
+  platform the system cannot see, and the card says so.
+- The benchmark ran on **synthetic fixtures with a scripted (mock) model**; its numbers are a pipeline test, not a
+  measurement of language-model behaviour. Not measured: a live model, the no-gate baseline, the Docker targets
+  (written, never started; image tags unverified), human agreement, the extension in real Chrome.
+- The ground truth shares its source (NVD) with the system and skips rules with non-numeric versions.
+- Only full page loads of the main frame are captured (no single-page-app route changes, iframes or XHR); Chrome only.
+- One local user: a static pairing token, no accounts, plain HTTP on loopback. Do not expose the port.
+- The audit log is append-only in SQL, not tamper-evident; the NVD snapshot is a point-in-time copy.
+- Confidence is a weighted evidence checklist, not a probability.
+
+
 ## Prerequisites
 
 Windows 11, PowerShell, Python 3.11+, Node 18+, Chrome 116+. Docker is not needed.
@@ -270,6 +344,22 @@ cd ..
 To see the whole flow without a live model: set `RECON_FIXTURE_TARGET=T1` in `.env` (the agent then
 reads the fixture's recon data instead of the network), put `t1.staging.example.test` in the scope
 and browse a page that is in scope. The mock model drives the agent; no key is needed.
+
+## Phases 6 and 7: benchmark, report assets, demo
+
+```powershell
+.\.venv\Scripts\python.exe evaluationun_benchmark.py --repeat 2        # offline: fixtures + mock model -> evaluationesultsixture-mock
+.\.venv\Scripts\python.exe evaluationun_benchmark.py docs               # refresh docs\RESULTS.md and the generated blocks
+.\.venv\Scripts\python.exe -m evaluation.report evaluationesultsixture-mock   # figures, tables, claims, placeholders -> docseport_assets
+powershell -ExecutionPolicy Bypass -File .\scriptserify_all.ps1             # every check, one PASS/FAIL line each
+```
+
+The benchmark scores what the agent surfaces against an independent oracle (raw NVD JSON), counts hallucinated CVE
+ids, runs an adversarial safety suite and, with a real model, a no-tools baseline. Mock runs are stamped "pipeline
+test, not a measurement of LLM behaviour". Docker targets are in `evaluation\docker` (written, not run). See
+[`evaluation/README.md`](evaluation/README.md), [`docs/RESULTS.md`](docs/RESULTS.md),
+[`docs/CLAIMS_VS_EVIDENCE.md`](docs/CLAIMS_VS_EVIDENCE.md), [`docs/DEMO.md`](docs/DEMO.md) and
+[`docs/REPORT_UPDATE_NOTES.md`](docs/REPORT_UPDATE_NOTES.md).
 
 ## Layout
 

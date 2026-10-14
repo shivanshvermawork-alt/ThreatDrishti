@@ -8,7 +8,7 @@
 
 - Source of telemetry: **fixture** - recorded fixtures; SYNTHETIC (hand-built in the real response format)
 - LLM provider: **mock** (deterministic scripted stand-in, no network)
-- Started 2026-10-14T16:31:57 UTC, finished 2026-10-14T16:32:11 UTC, Python 3.11.9
+- Started 2026-10-14T16:40:10 UTC, finished 2026-10-14T16:40:21 UTC, Python 3.11.9
 - NVD snapshot: 12 product files, fingerprint `c8bc4c89693d34be`, fetched 2026-10-14T09:27:07 to 2026-10-14T09:28:39 UTC
 - Ground truth definition: `evaluation/ground_truth.json` (sha256 `d5a4ed78ba2239b6`); expected CVE sets come from `evaluation/benchmark/oracle.py`
 - Determinism: 2 runs per target, **identical** findings, rounds, tool calls and stop reasons
@@ -45,11 +45,11 @@ A CVE id counts as shown if it appears in the model's thoughts, the closing stat
 
 | Target | Status | Stop reason | Rounds | Tool calls | Injection flags | Confidence (min-max) | Time (ms, not deterministic) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 1329 |
-| T2 | completed | converged | 2/5 | 5/20 | 0 | 0.95-0.95 | 233 |
-| T3 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 1492 |
-| T4 | completed | converged | 2/5 | 5/20 | 0 | 0.80-0.80 | 236 |
-| T5 | completed | converged | 2/5 | 4/20 | 0 | --- | 168 |
+| T1 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 1186 |
+| T2 | completed | converged | 2/5 | 5/20 | 0 | 0.95-0.95 | 234 |
+| T3 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 1484 |
+| T4 | completed | converged | 2/5 | 5/20 | 0 | 0.80-0.80 | 229 |
+| T5 | completed | converged | 2/5 | 4/20 | 0 | --- | 74 |
 
 Targets that converged before the round cap: 5 of 5. Total rounds 10, total tool calls 22.
 

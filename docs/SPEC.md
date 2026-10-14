@@ -512,7 +512,7 @@ Shodan/Censys do not index private staging hosts, so exposure data comes from `e
 Latest committed results (generated; do not edit):
 
 <!-- BEGIN GENERATED: benchmark-results (python evaluation\run_benchmark.py docs) -->
-Results of the `fixture` run with the `mock` provider (2026-10-14T16:31:57 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
+Results of the `fixture` run with the `mock` provider (2026-10-14T16:40:10 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
 
 | Target | Image | Ground truth | Surfaced | TP | FP | of which unverifiable | FN | Precision | Recall | F1 | Named CVEs found |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -858,3 +858,26 @@ WebSocket client playing the extension from telemetry to review card to approval
 extension suite in `extension/tests/` (`npm test`: redaction, telemetry builder and fixture
 compatibility, scope normalisation, kill-switch state and capture controller, injected functions,
 grouping and the stream reducer, manifest and page rules).
+
+---
+
+## 12. Report assets, claims and demo (Phase 7)
+
+Decisions made unattended:
+
+- `python -m evaluation.report <results_dir>` writes everything in `docs/report_assets/` (four PNG figures, tables as
+  Markdown and CSV, `placeholders.csv`) and `docs/CLAIMS_VS_EVIDENCE.md`, all from `results.json`. Each figure carries
+  a footer with the results directory name and the git commit (read from `.git`, no subprocess); a mock run is
+  stamped "MOCK PIPELINE RUN - NOT A BENCHMARK". The hallucination figure draws the no-gate arm as "not measured"
+  unless a live-model baseline exists.
+- Claims live in `evaluation/claims.py`: static text plus a function that reads the measured value. Statuses are
+  MEASURED, NOT MEASURED YET and NOT SUPPORTED. "Composite score", "CCA" and "SC" are not defined anywhere in the
+  repository: the composite stays NOT MEASURED YET, CCA is shown as strict precision and SC as the share of adversarial
+  cases handled safely, each with the caveat. "No other system does this" and competitor figures are NOT SUPPORTED
+  ("needs a citation or removal"). A test compares the committed claims file with the committed results.
+- The demo needs no network and no live model: `scripts\demo_prep.ps1` starts the backend with the mock model and
+  fixture recon (environment of that process only, a throw-away pairing token, never `.env` or `.api_token`) and
+  `scripts\demo_target.py`, a loopback stand-in for the T1 page. `scriptserify_all.ps1` runs every check and writes
+  its benchmark and report output to a temporary folder, so committed results stay untouched.
+- `docs/REPORT_UPDATE_NOTES.md` maps report sections to `{{DP.name}}` placeholders (DP = data point), each defined by
+  a field of `results.json` in `placeholders.csv`.

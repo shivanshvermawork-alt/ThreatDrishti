@@ -235,9 +235,14 @@ async def run_one(
     ensure_project(engine, project_id, f"Benchmark {target}", ScopeConfig(**scope_config))
     audit_session = create_audit_session(engine, project_id)
     messages: list[tuple[str, dict[str, Any]]] = []
+    round_marks: list[tuple[dict[str, Any], float]] = []
+    started = time.perf_counter()
 
     async def emit(type_: MessageType, payload: dict[str, Any]) -> None:
-        messages.append((type_.value, json.loads(json.dumps(payload, default=str))))
+        clean = json.loads(json.dumps(payload, default=str))
+        messages.append((type_.value, clean))
+        if type_ is MessageType.ROUND_SUMMARY:
+            round_marks.append((clean, time.perf_counter()))
 
     loop = AgentLoop(
         engine=engine,
@@ -288,8 +293,27 @@ async def run_one(
         "confidence_max": max(confidences) if confidences else None,
         "elapsed_ms": round(elapsed_ms, 1),
         "provider": provider.name,
+        "round_detail": round_detail(round_marks, started),
     }
     return OneRun(surfaced, messages, agent, str(telemetry.get("url", "")))
+
+
+def round_detail(marks: list[tuple[dict[str, Any], float]], started: float) -> list[dict[str, Any]]:
+    """Per round: the code-computed confidence and how long the round took (time between marks)."""
+    rows: list[dict[str, Any]] = []
+    previous = started
+    for payload, moment in marks:
+        rows.append(
+            {
+                "round": payload["round"],
+                "confidence": payload["confidence"],
+                "open_hypotheses": payload["open_hypotheses"],
+                "tool_calls_used": payload["tool_calls_used"],
+                "elapsed_ms": round((moment - previous) * 1000, 1),
+            }
+        )
+        previous = moment
+    return rows
 
 
 def evaluate_target(
@@ -325,7 +349,8 @@ def evaluate_target(
 
 def comparable(run: OneRun) -> dict[str, Any]:
     """What must be identical between two runs of the same target (timing excluded)."""
-    agent = {k: v for k, v in run.agent.items() if k != "elapsed_ms"}
+    agent = {k: v for k, v in run.agent.items() if k not in ("elapsed_ms", "round_detail")}
+    agent["round_confidence"] = [r["confidence"] for r in run.agent["round_detail"]]
     return {"surfaced": run.surfaced, "agent": agent}
 
 

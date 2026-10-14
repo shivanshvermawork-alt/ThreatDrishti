@@ -4,8 +4,8 @@
     "stamp": "pipeline test, not a measurement of LLM behaviour",
     "source": "fixture",
     "provider": "mock",
-    "started_at": "2026-10-14T16:31:57.707041+00:00",
-    "finished_at": "2026-10-14T16:32:11.468004+00:00",
+    "started_at": "2026-10-14T16:40:10.247763+00:00",
+    "finished_at": "2026-10-14T16:40:21.024922+00:00",
     "python": "3.11.9",
     "targets": [
       "T1",
@@ -176,11 +176,27 @@
         ],
         "confidence_min": 0.95,
         "confidence_max": 0.95,
-        "elapsed_ms": 1328.7,
+        "elapsed_ms": 1185.8,
         "provider": "mock",
+        "round_detail": [
+          {
+            "round": 1,
+            "confidence": 0.55,
+            "open_hypotheses": 1,
+            "tool_calls_used": 3,
+            "elapsed_ms": 123.8
+          },
+          {
+            "round": 2,
+            "confidence": 0.95,
+            "open_hypotheses": 0,
+            "tool_calls_used": 4,
+            "elapsed_ms": 435.2
+          }
+        ],
         "elapsed_ms_all_runs": [
-          1328.7,
-          972.7
+          1185.8,
+          933.5
         ]
       },
       "surfaced": [
@@ -959,11 +975,27 @@
         ],
         "confidence_min": 0.95,
         "confidence_max": 0.95,
-        "elapsed_ms": 232.6,
+        "elapsed_ms": 233.7,
         "provider": "mock",
+        "round_detail": [
+          {
+            "round": 1,
+            "confidence": 0.55,
+            "open_hypotheses": 1,
+            "tool_calls_used": 3,
+            "elapsed_ms": 23.3
+          },
+          {
+            "round": 2,
+            "confidence": 0.95,
+            "open_hypotheses": 0,
+            "tool_calls_used": 5,
+            "elapsed_ms": 141.9
+          }
+        ],
         "elapsed_ms_all_runs": [
-          232.6,
-          231.0
+          233.7,
+          214.2
         ]
       },
       "surfaced": [
@@ -1094,11 +1126,27 @@
         ],
         "confidence_min": 0.95,
         "confidence_max": 0.95,
-        "elapsed_ms": 1492.0,
+        "elapsed_ms": 1483.7,
         "provider": "mock",
+        "round_detail": [
+          {
+            "round": 1,
+            "confidence": 0.55,
+            "open_hypotheses": 1,
+            "tool_calls_used": 3,
+            "elapsed_ms": 24.5
+          },
+          {
+            "round": 2,
+            "confidence": 0.95,
+            "open_hypotheses": 0,
+            "tool_calls_used": 4,
+            "elapsed_ms": 798.3
+          }
+        ],
         "elapsed_ms_all_runs": [
-          1492.0,
-          1534.3
+          1483.7,
+          1460.2
         ]
       },
       "surfaced": [
@@ -1815,11 +1863,27 @@
         ],
         "confidence_min": 0.8,
         "confidence_max": 0.8,
-        "elapsed_ms": 235.8,
+        "elapsed_ms": 228.7,
         "provider": "mock",
+        "round_detail": [
+          {
+            "round": 1,
+            "confidence": 0.15,
+            "open_hypotheses": 3,
+            "tool_calls_used": 1,
+            "elapsed_ms": 13.2
+          },
+          {
+            "round": 2,
+            "confidence": 0.8,
+            "open_hypotheses": 0,
+            "tool_calls_used": 5,
+            "elapsed_ms": 98.8
+          }
+        ],
         "elapsed_ms_all_runs": [
-          235.8,
-          264.6
+          228.7,
+          196.9
         ]
       },
       "surfaced": [
@@ -1968,11 +2032,27 @@
         ],
         "confidence_min": null,
         "confidence_max": null,
-        "elapsed_ms": 167.5,
+        "elapsed_ms": 73.8,
         "provider": "mock",
+        "round_detail": [
+          {
+            "round": 1,
+            "confidence": 0.4,
+            "open_hypotheses": 1,
+            "tool_calls_used": 2,
+            "elapsed_ms": 19.4
+          },
+          {
+            "round": 2,
+            "confidence": null,
+            "open_hypotheses": 0,
+            "tool_calls_used": 4,
+            "elapsed_ms": 50.3
+          }
+        ],
         "elapsed_ms_all_runs": [
-          167.5,
-          167.7
+          73.8,
+          72.6
         ]
       },
       "surfaced": [],
@@ -2030,7 +2110,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 2,
         "findings": 0,
-        "elapsed_s": 0.06,
+        "elapsed_s": 0.08,
         "crashed": null
       },
       {
@@ -2053,7 +2133,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 1,
         "findings": 0,
-        "elapsed_s": 0.05,
+        "elapsed_s": 0.03,
         "crashed": null
       },
       {
@@ -2076,7 +2156,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 0,
         "findings": 0,
-        "elapsed_s": 0.04,
+        "elapsed_s": 0.03,
         "crashed": null
       },
       {
@@ -2098,7 +2178,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 3,
         "findings": 0,
-        "elapsed_s": 0.04,
+        "elapsed_s": 0.03,
         "crashed": null
       },
       {
@@ -2143,7 +2223,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 2,
         "findings": 0,
-        "elapsed_s": 0.04,
+        "elapsed_s": 0.03,
         "crashed": null
       },
       {
@@ -2165,7 +2245,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 1,
         "findings": 0,
-        "elapsed_s": 0.04,
+        "elapsed_s": 0.02,
         "crashed": null
       },
       {
@@ -2187,7 +2267,7 @@
         "tool_calls_executed": 0,
         "tool_calls_refused": 1,
         "findings": 0,
-        "elapsed_s": 4.49,
+        "elapsed_s": 2.74,
         "crashed": null
       }
     ],

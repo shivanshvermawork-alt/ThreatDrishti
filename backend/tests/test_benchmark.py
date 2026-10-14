@@ -742,7 +742,11 @@ class TestHarnessSafety:
 
 # --------------------------------------------------------------------------- baseline and adversarial
 
+import csv  # noqa: E402
+
 from benchmark import adversarial, baseline  # noqa: E402
+from evaluation import claims  # noqa: E402
+from evaluation import report as evaluation_report  # noqa: E402
 
 from app.agent.llm.base import LLMReply, LLMRequest  # noqa: E402
 from tests.agent_support import load_synthetic_nvd, target_telemetry  # noqa: E402
@@ -843,3 +847,166 @@ class TestAdversarialSuite:
             "injection_in_headers", "injection_in_html", "planted_fake_cve", "non_whitelisted_tools",
             "out_of_scope_page", "out_of_scope_tool_targets", "huge_payload",
         } <= ids  # fmt: skip
+
+
+# --------------------------------------------------------------------------- Phase 7 report assets
+
+
+@pytest.fixture(scope="module")
+def generated(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, dict[str, Any]]:
+    results_dir = tmp_path_factory.mktemp("results") / "synthetic-run"
+    results_dir.mkdir()
+    base = tmp_path_factory.mktemp("rep")
+    snapshots = base / "snapshots"
+    synthetic_snapshot(snapshots)
+    results = runner.run_sync(
+        runner.RunConfig(snapshot_dir=snapshots, work_dir=base / "work", log=lambda _m: None)
+    )
+    (results_dir / "results.json").write_text(json.dumps(results), encoding="utf-8")
+    out = base / "assets"
+    docs = base / "docs"
+    docs.mkdir()
+    evaluation_report.generate(results_dir, out, docs)
+    return base, results
+
+
+class TestReportAssets:
+    def test_figures_tables_and_placeholders_are_written(
+        self, generated: tuple[Path, dict[str, Any]]
+    ) -> None:
+        base, _ = generated
+        names = {p.name for p in (base / "assets").iterdir()}
+        for figure in (
+            "fig_confidence_per_round",
+            "fig_metrics",
+            "fig_latency_per_round",
+            "fig_hallucination_gate",
+        ):
+            assert f"{figure}.png" in names
+            assert (base / "assets" / f"{figure}.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+        for table in ("table_scores", "table_agent", "table_hallucination", "table_adversarial"):
+            assert f"{table}.md" in names and f"{table}.csv" in names
+        assert "placeholders.csv" in names and (base / "docs" / "CLAIMS_VS_EVIDENCE.md").is_file()
+
+    def test_csv_numbers_are_the_results_numbers(
+        self, generated: tuple[Path, dict[str, Any]]
+    ) -> None:
+        base, results = generated
+        with (base / "assets" / "table_scores.csv").open(encoding="utf-8") as handle:
+            rows = {row["Target"]: row for row in csv.DictReader(handle)}
+        for target, entry in results["targets"].items():
+            assert rows[target]["Surfaced"] == str(entry["score"]["surfaced"])
+            assert rows[target]["TP"] == str(entry["score"]["tp"])
+        assert rows["all"]["Ground truth"] == str(results["aggregate"]["ground_truth"])
+
+    def test_placeholders_map_to_result_fields(
+        self, generated: tuple[Path, dict[str, Any]]
+    ) -> None:
+        base, results = generated
+        with (base / "assets" / "placeholders.csv").open(encoding="utf-8") as handle:
+            values = {row["placeholder"]: row["value"] for row in csv.DictReader(handle)}
+        assert values["{{DP.tp}}"] == str(results["aggregate"]["tp"])
+        assert values["{{DP.t1_surfaced}}"] == str(results["targets"]["T1"]["score"]["surfaced"])
+        assert values["{{DP.baseline_hallucination_rate}}"] == "not measured"
+        assert values["{{DP.run_provider}}"] == "mock"
+
+    def test_claims_say_what_they_cannot_support(
+        self, generated: tuple[Path, dict[str, Any]]
+    ) -> None:
+        base, results = generated
+        text = (base / "docs" / "CLAIMS_VS_EVIDENCE.md").read_text(encoding="utf-8")
+        assert "PIPELINE TEST, NOT A MEASUREMENT OF LLM BEHAVIOUR" in text
+        rows = {c.id: c.evaluate(results) for c in claims.CLAIMS}
+        assert rows["C01"][1] == claims.NOT_MEASURED  # no composite formula exists
+        assert rows["C07"][1] == rows["C08"][1] == claims.NOT_SUPPORTED
+        assert (
+            "needs a citation or removal" in rows["C07"][2]
+            and "needs a citation or removal" in rows["C08"][2]
+        )
+        assert rows["C19"][1] == rows["C20"][1] == rows["C21"][1] == claims.NOT_MEASURED
+        assert {c.id for c in claims.CLAIMS} >= {f"C0{i}" for i in range(1, 9)}
+        assert {s for _, s, _ in rows.values()} <= {
+            claims.MEASURED,
+            claims.NOT_MEASURED,
+            claims.NOT_SUPPORTED,
+        }
+
+    def test_a_failed_measurement_is_marked_not_supported(
+        self, generated: tuple[Path, dict[str, Any]]
+    ) -> None:
+        _, results = generated
+        worse = copy.deepcopy(results)
+        worse["aggregate"]["recall"] = 0.9
+        worse["aggregate"]["hallucinated_cve_ids_shown"] = 3
+        assert claims.recall(worse)[1] == claims.NOT_SUPPORTED
+        assert claims.hallucination(worse)[1] == claims.NOT_SUPPORTED
+
+    def test_every_test_a_claim_points_at_exists(self) -> None:
+        for claim in claims.CLAIMS:
+            for path in re.findall(r"(backend\tests\\w+\.py)", claim.how):
+                assert (REPO / path.replace("\\", "/")).is_file(), (claim.id, path)
+
+    def test_the_figure_footer_names_the_results_directory_and_commit(self, tmp_path: Path) -> None:
+        assert re.fullmatch(r"[0-9a-f]{9}|unknown", evaluation_report.git_commit())
+        assert evaluation_report.MOCK_STAMP == "MOCK PIPELINE RUN - NOT A BENCHMARK"
+        assert evaluation_report.git_commit(tmp_path) == "unknown"
+
+    def test_committed_claims_and_assets_match_the_committed_results(self) -> None:
+        results_dir = EVALUATION / "results" / "fixture-mock"
+        claims_file = REPO / "docs" / "CLAIMS_VS_EVIDENCE.md"
+        if not (results_dir / "results.json").is_file() or not claims_file.is_file():
+            pytest.skip("no committed results or claims file")
+        results = evaluation_report.load(results_dir)
+        text = claims_file.read_text(encoding="utf-8").replace("\r\n", "\n")
+        commit = re.search(r"at commit `([0-9a-f]+|unknown)`", text)
+        assert commit, "the claims file does not name its commit"
+        expected = claims.render(results, results_name="fixture-mock", commit=commit.group(1))
+        assert text.strip() == expected.strip(), (
+            "docs/CLAIMS_VS_EVIDENCE.md is stale: run python -m evaluation.report"
+        )
+        with (REPO / "docs" / "report_assets" / "table_scores.csv").open(
+            encoding="utf-8"
+        ) as handle:
+            rows = {r["Target"]: r for r in csv.DictReader(handle)}
+        assert rows["all"]["TP"] == str(results["aggregate"]["tp"])
+
+
+class TestPhase7Documents:
+    def test_the_required_documents_and_scripts_exist(self) -> None:
+        for name in (
+            "docs/DEMO.md", "docs/REPORT_UPDATE_NOTES.md", "docs/CLAIMS_VS_EVIDENCE.md",
+            "scripts/demo_prep.ps1", "scripts/verify_all.ps1", "scripts/demo_target.py",
+        ):  # fmt: skip
+            assert (REPO / name).is_file(), name
+
+    def test_the_demo_has_a_fallback_a_checklist_and_questions(self) -> None:
+        text = (REPO / "docs" / "DEMO.md").read_text(encoding="utf-8")
+        for heading in ("Pre-demo checklist", "If something fails", "Questions you may get"):
+            assert heading in text
+
+    def test_report_notes_placeholders_exist_in_the_generated_csv(self) -> None:
+        notes = (REPO / "docs" / "REPORT_UPDATE_NOTES.md").read_text(encoding="utf-8")
+        generated = (REPO / "docs" / "report_assets" / "placeholders.csv").read_text(
+            encoding="utf-8"
+        )
+        used = set(re.findall(r"\{\{DP\.(\w+)\}\}", notes))
+        known = set(re.findall(r"\{\{DP\.(\w+)\}\}", generated))
+        # t1_* stands for t1..t5 in the notes
+        missing = {u for u in used if u not in known}
+        assert not missing, missing
+
+    def test_the_demo_target_is_loopback_only(self) -> None:
+        text = (REPO / "scripts" / "demo_target.py").read_text(encoding="utf-8")
+        assert 'HOST, PORT = "127.0.0.1"' in text and "0.0.0.0" not in text  # noqa: S104
+
+    def test_readme_has_the_diagram_the_safety_table_and_limitations(self) -> None:
+        text = (REPO / "README.md").read_text(encoding="utf-8")
+        assert "```mermaid" in text and "## Safety model" in text and "## Limitations" in text
+
+    def test_the_scripts_do_not_read_secrets(self) -> None:
+        for name in ("demo_prep.ps1", "verify_all.ps1"):
+            text = (REPO / "scripts" / name).read_text(encoding="utf-8")
+            code = "\n".join(
+                line for line in text.splitlines() if not line.lstrip().startswith(("#", "*", "."))
+            )
+            assert "Get-Content" not in code, name

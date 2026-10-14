@@ -23,21 +23,29 @@ from typing import Literal
 from fastapi import HTTPException, Request, status
 
 from app.config import MIN_API_TOKEN_LENGTH, Settings
+from app.db import run_db
+from app.pairing import device_token_valid
 from app.security import TokenError, verify_token
 
 logger = logging.getLogger("threatdrishti.auth")
 
-PUBLIC_PATHS = frozenset({"/health"})
+# Routes that need no bearer token, each with its own guard:
+#   /health            - liveness only, reveals no data;
+#   /pair              - shows the one-time pairing code to the local user (loopback client and
+#                        Host header, no Origin, never framed or cached);
+#   /api/pair/redeem   - authenticates by the one-time code itself (extension origin only,
+#                        rate-limited, locks out after a few wrong tries).
+PUBLIC_PATHS = frozenset({"/health", "/pair", "/api/pair/redeem"})
 
 
 @dataclass(frozen=True, slots=True)
 class Principal:
-    kind: Literal["api_token", "session"]
+    kind: Literal["api_token", "device", "session"]
     project_id: str | None = None
     session_id: str | None = None
 
     def can_access(self, project_id: str) -> bool:
-        return self.kind == "api_token" or self.project_id == project_id
+        return self.kind in ("api_token", "device") or self.project_id == project_id
 
 
 def resolve_api_token(settings: Settings) -> str:
@@ -85,12 +93,20 @@ def _is_api_token(request: Request, candidate: str) -> bool:
     return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
 
 
+async def _is_device_token(request: Request, candidate: str) -> bool:
+    return await run_db(device_token_valid, request.app.state.engine, candidate)
+
+
 async def require_api_token(request: Request) -> Principal:
-    """Only the static pairing token is accepted."""
+    """The static pairing token or a device token (never a session token)."""
     token = _bearer(request)
-    if token is None or not _is_api_token(request, token):
+    if token is None:
         raise _unauthorized()
-    return Principal("api_token")
+    if _is_api_token(request, token):
+        return Principal("api_token")
+    if await _is_device_token(request, token):
+        return Principal("device")
+    raise _unauthorized()
 
 
 async def require_auth(request: Request) -> Principal:
@@ -100,6 +116,8 @@ async def require_auth(request: Request) -> Principal:
         raise _unauthorized()
     if _is_api_token(request, token):
         return Principal("api_token")
+    if await _is_device_token(request, token):
+        return Principal("device")
     settings: Settings = request.app.state.settings
     try:
         claims = verify_token(token, settings.jwt_secret.get_secret_value())

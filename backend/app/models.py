@@ -200,3 +200,17 @@ class RiskSyncState(SQLModel, table=True):
     as_of: str | None = Field(default=None, max_length=32)  # catalog release / score date
     row_count: int = Field(default=0)
     origin: str = Field(default="api", max_length=16)  # "api" | "snapshot"
+
+
+class DeviceToken(SQLModel, table=True):
+    """A credential handed to the extension after a one-time pairing code was redeemed.
+
+    Only the SHA-256 hash is stored; the token itself exists once, in the extension.
+    """
+
+    __tablename__ = "device_token"
+
+    token_hash: str = Field(primary_key=True, max_length=64)
+    label: str = Field(default="extension", max_length=40)
+    created_at: datetime = Field(default_factory=utcnow)
+    expires_at: datetime

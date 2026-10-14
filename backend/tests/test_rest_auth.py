@@ -78,10 +78,12 @@ class TestRoutesAreProtected:
         ]
         assert not unprotected, f"routes without authentication: {unprotected}"
 
-    def test_the_only_public_route_is_health(self, settings: Any) -> None:
-        assert {"/health"} == PUBLIC_PATHS
+    def test_the_only_public_routes_are_the_documented_three(self, settings: Any) -> None:
+        # /health (liveness), /pair (local-only page showing the one-time code) and /api/pair/redeem
+        # (authenticates by that code); each guard is tested in test_pairing.py
+        assert {"/health", "/pair", "/api/pair/redeem"} == PUBLIC_PATHS
         public = {r.path for r in _rest_routes(create_app(settings))} & PUBLIC_PATHS
-        assert public == {"/health"}
+        assert public == PUBLIC_PATHS
 
     def test_no_interactive_docs_or_openapi_are_served(self, settings: Any) -> None:
         app = create_app(settings)

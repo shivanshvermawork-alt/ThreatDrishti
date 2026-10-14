@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     api_token_file: Path = REPO_ROOT / ".api_token"
 
     # Name printed as "reporter" in exported advisories (empty = "not specified").
+    # One-time pairing codes (Item 4): a short code instead of pasting the long token.
+    pairing_enabled: bool = True
     reporter_name: str = Field(default="", max_length=200)
 
     # Storage

@@ -1,6 +1,6 @@
 # ThreatDrishtiAI - Specification
 
-Status: **v0.3 (Phase 4: ReAct agent, gate, review cards)**. Code in Phases 1-5 conforms to this document; if code and spec disagree,
+Status: **v0.4 (Phase 5: extension, REST authentication, review flow, advisory export)**. Code in Phases 1-5 conforms to this document; if code and spec disagree,
 fix one of them in the same change. `backend/tests/test_safety_contracts.py` already checks parts of
 this file against the code (the tool whitelist, for example).
 
@@ -26,6 +26,7 @@ Contents
 8. [Safety contract](#8-safety-contract)
 9. [Appendix: scope semantics, authentication, limitations](#9-appendix)
 10. [Agent design (Phase 4)](#10-agent-design-phase-4)
+11. [Extension, REST API and review flow (Phase 5)](#11-extension-rest-api-and-review-flow-phase-5)
 
 ---
 
@@ -210,27 +211,46 @@ Limits: 256 KiB per frame; idle connections are closed after 90 s (clients send 
 | `telemetry` | C -> S | `{ url: str, status_code?: int, headers?: {str:str}, script_urls?: [str], dom_markers?: [str], cookie_names?: [str], remote_ip?: str, captured_at?: datetime }` (`cookie_names` are names only; `remote_ip` is the server IP the browser connected to, e.g. from `chrome.webRequest`) |
 | `telemetry_ack` | S -> C | `{ ref_seq: int, audit_id: int }` - telemetry was in scope and written to the audit log. |
 | `agent_thought` | S -> C | `{ round: int, text: str }`. CVE ids that did not come from a tool result are scrubbed from `text`. Text starting with `[system]` is the loop talking (refusals, the closing summary), not the model. |
+| `agent_status` | S -> C | `{ state: "started"\|"finished", url?, max_rounds?, provider?, status?, stop_reason?, rounds?, tool_calls?, findings?, rejected_candidates?, unresolved? }`. `started` opens a run (the panel resets its meter); `finished` closes it with the counts. Sent once each per run. |
+| `round_summary` | S -> C | `{ round, max_rounds, confidence: float\|null, open_hypotheses, tool_calls_used, stop_threshold }`. One per round, after its tool calls. `confidence` is the lowest score among the technologies still being judged, computed by code (section 6); `null` when nothing is scored yet. The panel's confidence meter moves with it. |
 | `tool_call` | S -> C | `{ call_id: str, round: int, tool: str, arguments: object }`: what the model asked for. Always followed by a `tool_result` with the same `call_id`. |
 | `tool_result` | S -> C | `{ call_id: str, tool: str, status: "ok"\|"error"\|"refused", result: object, duplicate?: bool }`. `refused` means the call never ran (unknown tool, out of scope, bad arguments, unobserved product, call caps). Large results are truncated for the stream. |
-| `review_card` | S -> C | `{ finding_id, title, severity, cve_id, cvss_v3_score?, confidence, confidence_breakdown, evidence: [...], description, technology, version, below_threshold, status }`. Sent once per finding, and again (with the new `status`) after a decision. |
+| `review_card` | S -> C | `{ finding_id, title, severity, cve_id, cvss_v3_score, cvss_v3_vector, confidence, confidence_breakdown, evidence: [...], description, technology, version, below_threshold, status, matched_rule: { criteria, kind, rule_id, checks: [{ bound, limit, satisfied }], summary }, nvd_data_as_of, cve_published, target_url, reviewed_at, reviewer_note }`. Sent once per finding, and again (with the new `status`) after a decision. `matched_rule` is the `cpe_match` rule and every version bound that fired; `nvd_data_as_of` is when that product's NVD data was loaded; `evidence` includes the `nvd_rule` and `observation` items (page URL and capture time). Everything beyond the table columns is read back from the stored evidence, so the card re-sent after a decision equals the first one. |
 | `review_decision` | C -> S | `{ finding_id: str, decision: "approve"\|"reject", note?: str }`. Updates the finding, writes an audit row (actor `human`), answers with the updated `review_card`. Takes no action on any target. |
+| `halt` | C -> S | `{ reason?: str }`. The kill switch (section 3.5). |
+| `halt_ack` | S -> C | `{ agent_cancelled: bool }`. Sent just before the server closes the connection (code 1000). |
 | `error` | S -> C | `{ code: str, message: str, ref_seq?: int, details?: [...] }` |
 | `heartbeat` | both | C -> S: `{}`. S -> C reply: `{ server_time }`. |
 
 `hello_ack` and `telemetry_ack` are the two acknowledgements implied by the handshake and the
-"accepted and acknowledged" requirement; the other nine types are the core set.
+"accepted and acknowledged" requirement. `agent_status`, `round_summary`, `halt` and `halt_ack` were
+added in Phase 5; the remaining nine types are the core set.
 
 ### 3.4 Error codes
 
 `invalid_json`, `invalid_envelope`, `invalid_payload`, `session_mismatch`, `bad_sequence`,
 `hello_required`, `duplicate_hello`, `unsupported_protocol`, `invalid_direction`, `out_of_scope`,
 `message_too_large`, `idle_timeout`, `token_expired`, `not_implemented`, `unknown_finding` (no such
-finding in this project), `already_reviewed` (only `pending` findings can be decided),
-`internal_error`.
+finding in this project), `already_reviewed` (only `pending` findings can be decided), `halted`
+(telemetry arrived after the kill switch was pressed on this connection), `internal_error`.
 
 A protocol error never echoes the offending input back, only the field location and the reason.
 After an error the connection stays open unless the code implies a close (`token_expired`,
 `message_too_large`, `idle_timeout`).
+
+### 3.5 Kill switch (`halt`)
+
+The extension sends `halt` and closes the socket in the same step. On `halt` the server
+
+1. marks the connection halted (later `telemetry` gets error `halted`),
+2. cancels the running agent loop, which writes `agent_cancelled` (actor `agent`) in its own
+   cancellation handler, so the audit trail never shows a halted run as `agent_finished`,
+3. waits up to 5 s for that to finish, writes `halted` (actor `human`, detail `reason` and
+   `agent_was_running`),
+4. answers `halt_ack` and closes the connection with code 1000.
+
+Closing the socket without `halt` also cancels the agent (the connection's cleanup does it), so the
+message is for the audit record, not for safety.
 
 ---
 
@@ -499,6 +519,12 @@ Forbidden capabilities. None of these may exist anywhere in the backend or exten
 8. **No secrets in telemetry.** Cookies, `Set-Cookie`, `Authorization` and similar values are
    redacted before logging or LLM exposure.
 9. **No unaudited changes.** The audit log is append-only at the database level.
+10. **The extension only observes.** Its `webRequest` listeners are non-blocking; there is no
+    `webRequestBlocking`, no `declarativeNetRequest`, no static content script, and no `<all_urls>`
+    host permission (section 11.4). `backend/tests/test_extension_contract.py` and
+    `extension/tests/manifest.test.ts` fail the build otherwise.
+11. **No REST endpoint without authentication** except `GET /health` (section 11.1); a test fails
+    when a route is added without it.
 
 ### 8.1 Egress guard (Phase 3)
 
@@ -559,17 +585,19 @@ occurrence of that tag inside the data neutralized so the fence cannot be closed
 Wrapping is a hygiene measure for the model; it is **not** what stops harmful actions - the tool
 whitelist and scope validator do.
 
-### 9.3 Known limitations (as of Phase 4)
+### 9.3 Known limitations (as of Phase 5)
 
-- `POST /api/session` and the project endpoints have no user authentication. The server is meant to
-  bind to `127.0.0.1` for a single local user; CORS keeps other web origins from reading responses
-  but is not an authorization mechanism. Do not expose the port. (Planned for Phase 5.)
+- REST authentication (Phase 5) is one static pairing token plus short-lived session tokens, for a
+  single local user. There are no user accounts, roles or rate limiting, and the token travels over
+  plain HTTP on loopback. Keep the server bound to `127.0.0.1` and do not expose the port.
 - The audit log is append-only at the SQL-statement level. Someone with write access to the database
   file can still drop the table or replace the file; tamper-evidence (hash chaining) is future work.
 - Version matching says "affected version", not "exploitable" (section 5). CPE attributes other than
   vendor, product, version and update are ignored (section 5.7).
-- Telemetry `remote_ip` and `cookie_names` are accepted by the backend, but the extension does not
-  send them yet; without `remote_ip` the exposure step is skipped.
+- Telemetry `remote_ip` and `cookie_names` are sent by the extension since Phase 5 (`details.ip` of
+  the main-frame response and the NAMES from `Set-Cookie`). Without `remote_ip` the exposure step is
+  skipped. The extension captures full page loads of the main frame; single-page-app route changes,
+  iframes and background requests are not captured (section 11.3).
 - Prompt-injection handling is layered hygiene plus structural limits (section 10.4); it is not a
   proof that a model can never be misled, which is why no model output can reach a tool outside the
   whitelist, a CVE outside the gate, or a score.
@@ -629,3 +657,178 @@ Telemetry, tool outputs derived from the target and third-party data are sanitis
 syntax, offensive-tool vocabulary and references to non-whitelisted tools, neutralised
 (`[flagged-injection:<kind>]`) and fenced in `<untrusted_target_telemetry>`. Every flag is audited
 (`injection_flagged`). This is hygiene for the model; the controls in 10.2 are what hold.
+
+---
+
+## 11. Extension, REST API and review flow (Phase 5)
+
+### 11.1 REST endpoints and authentication
+
+Every REST endpoint except `GET /health` requires `Authorization: Bearer <token>`; anything else is
+`401` with `WWW-Authenticate: Bearer`. Two kinds of token exist:
+
+| Token | Where it comes from | Accepted by |
+|-------|--------------------|-------------|
+| **Pairing token** (`API_TOKEN` in `.env`; if empty, a random one is created once and kept in `.api_token` in the repository root, which is git-ignored; minimum 24 characters) | The user pastes it into the extension's Settings once. | every endpoint |
+| **Session JWT** (section 3.1) | `POST /api/session` | the project endpoints, for the project named in the token only (`403` for any other project) |
+
+`POST /api/session` and `POST /api/projects` accept the pairing token only, so a leaked session token
+cannot mint more sessions or projects. Tokens are compared in constant time. CORS allows the
+extension origin(s) only (`chrome-extension://...` entries of `ALLOWED_ORIGINS`); web pages get no
+CORS headers even from `localhost`. The interactive API docs and the OpenAPI document are switched
+off.
+
+| Method and path | Auth | Purpose |
+|-----------------|------|---------|
+| `GET /health` | none | liveness and versions |
+| `POST /api/session` | pairing token | issue a session token (section 3.1) |
+| `POST /api/projects` | pairing token | create a project |
+| `GET /api/projects/{id}` | either, project-bound | read a project and its scope |
+| `PUT /api/projects/{id}/scope` | either, project-bound | replace the scope; every rule is validated and canonicalised by `scope.py`, any bad rule gives `422` and changes nothing |
+| `GET /api/projects/{id}/findings?status=` | either, project-bound | review cards of the project (lets a reopened panel show them again) |
+| `GET /api/projects/{id}/export?format=json\|markdown&session_id=` | either, project-bound | approved findings only (section 11.6) |
+
+The WebSocket keeps its own authentication (section 3.1).
+
+### 11.2 Decisions made for Phase 5 (unattended run)
+
+- The pairing token is a static secret rather than a login, because there is one local user and the
+  extension has to reach `POST /api/session` before it has any session token.
+- A session token is valid for REST on its own project, so the extension can keep working after it
+  has been issued one, but it cannot create sessions or projects.
+- The extension only manages **domain** rules. A `PUT` from the extension re-sends the project's
+  existing CIDR list unchanged (it reads it first), so scope set through the API or the CLI for
+  private benchmark hosts is not wiped. The backend's list wins: when the panel connects it adopts
+  the backend's domain list if the two differ.
+- The extension never asks for `<all_urls>` or a bare `*`. `optional_host_permissions` declares
+  `http://*/*` and `https://*/*`, which only lists what the panel may request at runtime; each scope
+  domain is requested separately, from a user gesture (`chrome.permissions.request`), as
+  `*://*.domain/*`, and released again when the rule is removed.
+- Chrome match patterns ignore ports, so a rule such as `localhost` also grants access to any
+  `localhost:<port>`. The service worker's listeners therefore check every URL against the scope
+  list before storing anything.
+- The side panel (not the service worker) keeps the WebSocket, as in Phase 1: MV3 suspends the
+  service worker after ~30 s of inactivity.
+
+### 11.3 Telemetry capture
+
+The service worker registers two **non-blocking** listeners, synchronously at start-up as MV3
+requires:
+
+- `webRequest.onHeadersReceived` (`main_frame` only; `responseHeaders` and `extraHeaders`, the latter
+  only so that `Set-Cookie` is visible to read cookie **names**) - status code, response headers, and
+  `details.ip` as `remote_ip`;
+- `webRequest.onBeforeRequest` (`script` only) - script URLs of the page.
+
+Both are filtered by URL pattern only to http(s); what is stored is decided in code
+(`extension/src/capture/capture.ts`):
+
+- Nothing is stored until the kill-switch state has been read and says "armed" (fail closed).
+- A page whose host is not in the scope list is **ignored, not stored**. A tab that navigates out of
+  scope loses its earlier record. Script URLs are kept only for tabs whose main frame is in scope
+  (third-party CDN script URLs of an in-scope page are kept: they are evidence about that page).
+- After the page has finished loading, two read-only injections run (`chrome.scripting`, needs the
+  host permission the user granted): `readDomSnapshot` (isolated world: title, `meta[name=generator]`,
+  `ng-version`, footer and heading text) and `readPageGlobals` (page world, because an isolated world
+  cannot see page globals: version strings of jQuery, jQuery UI, Bootstrap, Angular, React, Vue and
+  lodash, read through property descriptors so a getter defined by the page is never run). Neither
+  writes to the DOM, adds listeners or touches storage. If injection is not possible the page is
+  reported with headers and script URLs only.
+
+**Telemetry format** - the `payload` of `telemetry`, identical in shape to
+`evaluation/fixtures/<target>/telemetry.json`:
+
+| Field | Content |
+|-------|---------|
+| `url` | page URL without query, fragment or credentials |
+| `status_code` | main-frame status (omitted if unknown) |
+| `headers` | allow-listed response headers only, lower-case names (list below), values cleaned and at most 300 characters, at most 40 headers |
+| `script_urls` | at most 100 distinct http(s) URLs, no credentials or fragments; the only query parameters kept are `ver`, `v` and `version` with a version-looking value (WordPress style `?ver=3.4.1`) |
+| `dom_markers` | at most 60 strings of at most 200 characters, in the notation the rules use: `title=...`, `meta[generator]=WordPress 6.4.2`, `global:jQuery.fn.jquery=3.4.1`, `attr:ng-version=17.0.2`, `footer=...`, `h3=...` |
+| `cookie_names` | names from `Set-Cookie`, at most 30, never values |
+| `remote_ip` | `details.ip`, only if it is an IP literal (omitted otherwise) |
+| `captured_at` | ISO-8601 time |
+
+Header allow-list (`extension/src/shared/header-allowlist.json`): `server`, `x-powered-by`,
+`x-generator`, `x-aspnet-version`, `x-aspnetmvc-version`, `x-drupal-cache`, `x-hudson`,
+`x-jenkins`, `x-varnish`, `via`, `link`, `cf-ray`, `content-type`, `content-language`,
+`accept-ranges`, `last-modified`. `test_extension_contract.py` fails if a header used by
+`tech_rules.json` is missing from it. URLs inside header values lose their query strings and
+credentials.
+
+**Redaction happens in the browser, before anything is sent**: cookie values, `Authorization`,
+`Set-Cookie` values and query-string tokens never leave it, and any header not on the allow-list is
+dropped (so a custom `X-Session-Token` cannot leak). The backend sanitises the same data again
+(section 9.2). The fixtures keep a few extra headers (`etag`, `content-length`...) that the extension
+does not send; the field set is the same, so this is the only difference and it never matters to the
+rules. A golden sample produced by the extension's builder
+(`extension/tests/golden/telemetry-sample.json`) is validated by the backend's own schema and
+fingerprint rules in `backend/tests/test_extension_contract.py`.
+
+Not captured: single-page-app route changes, iframes, XHR/fetch traffic, anything while halted.
+
+### 11.4 Scope screen and permissions
+
+- Input is normalised (`extension/src/shared/scope.ts`, mirrors `scope.py`): trimmed, lower-cased,
+  a pasted URL reduced to its host, IDN converted to punycode. **Refused:** empty input, `*`,
+  single-label rules and TLD-only wildcards (`com`, `*.com`; `localhost` is the one exception), IP
+  addresses and ranges (`10.0.0.0/8`), anything with a port, credentials or path, malformed labels,
+  more than 50 rules.
+- The list is stored in `chrome.storage.local` **after** the backend has accepted it (`PUT`
+  `.../scope`); the stored form is the backend's canonical form. If the backend refuses (`422`) or is
+  unreachable, nothing is stored and the browser permission just requested is released again.
+- The manifest (`extension/manifest.json`): `permissions` are exactly `sidePanel`, `storage`,
+  `webRequest`, `scripting`; required `host_permissions` are the local backend only; no
+  `content_scripts`, no `webRequestBlocking`, no `declarativeNetRequest`, no `<all_urls>`, a CSP with
+  no inline script or `eval`.
+
+### 11.5 Kill switch
+
+A button that is always visible at the bottom of the panel. Pressing it, in this order:
+
+1. sends `halt` and closes the WebSocket (no reconnect),
+2. persists `{ halted: true, at, reason }` in `chrome.storage.local`,
+3. the service worker (which watches that key) removes its `webRequest` listeners and clears every
+   in-memory page record and buffered telemetry,
+4. the panel shows **HALTED**; nothing is captured or sent.
+
+The state is **fail closed** (halted until it has been read) and **persistent**: a service-worker
+restart, a closed panel or a browser restart leaves it halted. Only the **Re-arm** button clears it.
+While halted, review decisions are disabled (they travel over the WebSocket); exporting already
+approved findings still works. The logic is in `extension/src/shared/killswitch.ts` and
+`capture/capture.ts` and is unit-tested without a browser.
+
+### 11.6 Review cards and advisory export
+
+The panel groups cards by severity (critical, high, medium, low, unknown), shows each group's **top
+5 by CVSS** (ties by confidence, then CVE id) and expands the rest on click, so 88 CVEs for Apache
+2.4.49 are readable. A card shows the CVE (a link to the NVD record), CVSS, the matched rule and each
+version bound that fired, the NVD data timestamp, the page it was seen on, the evidence, the
+description and a confidence bar (computed, with a warning below the 0.80 threshold). Filters:
+pending, approved, rejected, all.
+
+Export (`GET .../export`, buttons in the Review tab) contains **approved findings only** - the query
+is `status = 'approved'` and the builders re-filter - never pending or rejected ones. Per advisory
+(structured after ISO/IEC 29147 advisory content; not a certified document):
+
+`advisory_id` (`TDAI-` plus the start of the finding id), `title`, `affected_product` (`name`,
+`version`, `observed_at_url`), `cve_ids`, `description`, `severity` (`label`, `cvss_v3_score`,
+`cvss_v3_vector`, source NVD), `confidence` and its breakdown, `evidence`, `matched_rule`,
+`nvd_data_as_of`, `cve_published`, `discovery_method` (`passive observation`), `timestamps`
+(`observed_at`, `finding_created_at`, `approved_at`), `reviewer_note`; and for the document:
+`reporter` (`REPORTER_NAME`, else "not specified"), `generated_at`, `project`, `disclaimer` (nothing
+was actively verified, probed or exploited; a match is not proof of exploitability; every finding was
+approved by a human). CVE ids other than the finding's own are replaced by a placeholder in the text
+fields, because a model-written explanation can mention sibling CVEs that were rejected. The Markdown
+form escapes `<`, `>` and Markdown syntax in every untrusted field. Each export is audited
+(`advisory_exported`).
+
+### 11.7 Tests added in Phase 5
+
+`test_rest_auth.py` (every route protected, route list scanned structurally, 401/403 cases, token
+sources), `test_phase5_flow.py` (kill switch, scope authority, export content, and a Python
+WebSocket client playing the extension from telemetry to review card to approval to export),
+`test_extension_contract.py` (telemetry golden sample, header allow-list, manifest rules), and the
+extension suite in `extension/tests/` (`npm test`: redaction, telemetry builder and fixture
+compatibility, scope normalisation, kill-switch state and capture controller, injected functions,
+grouping and the stream reducer, manifest and page rules).

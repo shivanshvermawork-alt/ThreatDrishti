@@ -37,6 +37,7 @@ from app.schemas import (
     Envelope,
     ErrorCode,
     ErrorPayload,
+    HaltPayload,
     HeartbeatPayload,
     HelloAckPayload,
     HelloPayload,
@@ -67,6 +68,7 @@ CLOSE_IDLE = 4408
 CLOSE_DUPLICATE = 4409
 CLOSE_TOO_LARGE = 1009
 CLOSE_INTERNAL = 1011
+CLOSE_NORMAL = 1000
 
 
 def _extract_token(websocket: WebSocket) -> str | None:
@@ -99,6 +101,7 @@ class StreamConnection:
         self.seq_out = 0
         self.last_seq_in = 0
         self.greeted = False
+        self.halted = False
         self.agent_task: asyncio.Task[None] | None = None
         self._send_lock = asyncio.Lock()
 
@@ -254,6 +257,8 @@ class StreamConnection:
                     await self.on_telemetry(envelope)
                 case MessageType.REVIEW_DECISION:
                     await self.on_review_decision(envelope)
+                case MessageType.HALT:
+                    await self.on_halt(envelope)
         except ValidationError as exc:
             await self.send_error(
                 ErrorCode.INVALID_PAYLOAD,
@@ -304,6 +309,13 @@ class StreamConnection:
 
     async def on_telemetry(self, envelope: Envelope) -> None:
         telemetry = TelemetryPayload.model_validate(envelope.payload)
+        if self.halted:
+            await self.send_error(
+                ErrorCode.HALTED,
+                "the kill switch was pressed; telemetry is ignored",
+                ref_seq=envelope.seq,
+            )
+            return
 
         project = await run_db(get_project, self.engine, self.claims.project_id)
         if project is None:
@@ -386,6 +398,24 @@ class StreamConnection:
     def cancel_agent(self) -> None:
         if self.agent_task is not None and not self.agent_task.done():
             self.agent_task.cancel()
+
+    async def on_halt(self, envelope: Envelope) -> None:
+        """Kill switch: stop the running agent, record it, acknowledge, and close the connection."""
+        halt = HaltPayload.model_validate(envelope.payload)
+        self.halted = True
+        was_running = self.agent_task is not None and not self.agent_task.done()
+        task = self.agent_task
+        self.cancel_agent()
+        if task is not None and was_running:
+            # Let the loop write its own ``agent_cancelled`` audit row before we answer.
+            await asyncio.wait([task], timeout=5)
+        await self.audit(
+            "human",
+            "halted",
+            {"reason": (halt.reason or "")[:200], "agent_was_running": was_running},
+        )
+        await self.send(MessageType.HALT_ACK, {"agent_cancelled": was_running})
+        await self.close(CLOSE_NORMAL)
 
     async def on_review_decision(self, envelope: Envelope) -> None:
         decision = ReviewDecisionPayload.model_validate(envelope.payload)

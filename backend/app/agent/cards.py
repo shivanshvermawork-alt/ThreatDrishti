@@ -1,0 +1,39 @@
+"""Read-side helpers for findings: what a review card and an advisory show beyond the DB columns.
+
+The ``Finding`` table has no column for the matched rule, the CVSS score or the NVD data timestamp
+(adding columns would break existing databases, which have no migrations). The agent therefore
+stores them inside the ``evidence`` JSON, in the ``nvd_rule`` and ``observation`` items, and these
+helpers read them back. Nothing here is computed again: it is what the matcher and NVD said when
+the finding was created.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app.models import Finding
+
+KIND_NVD_RULE = "nvd_rule"
+KIND_OBSERVATION = "observation"
+
+
+def evidence_item(evidence: list[Any], kind: str) -> dict[str, Any]:
+    for item in evidence or []:
+        if isinstance(item, dict) and item.get("kind") == kind:
+            return item
+    return {}
+
+
+def card_details(finding: Finding) -> dict[str, Any]:
+    """Fields derived from the stored evidence: CVSS, matched rule, NVD timestamp, page URL."""
+    rule = evidence_item(finding.evidence, KIND_NVD_RULE)
+    observation = evidence_item(finding.evidence, KIND_OBSERVATION)
+    return {
+        "cvss_v3_score": rule.get("cvss_v3_score"),
+        "cvss_v3_vector": rule.get("cvss_v3_vector"),
+        "matched_rule": rule.get("matched_rule"),
+        "nvd_data_as_of": rule.get("nvd_data_as_of"),
+        "cve_published": rule.get("cve_published"),
+        "target_url": observation.get("url"),
+        "observed_at": observation.get("captured_at"),
+    }

@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 from tests.agent_support import EXPECTED_SYNTHETIC, load_synthetic_nvd, target_telemetry
-from tests.conftest import make_settings
+from tests.conftest import AUTH_HEADERS, make_settings
 from tests.test_ws import audit_actions, connected, wait_for_audit_action
 
 T1_SCOPE = {"allowed_domains": ["t1.staging.example.test"], "allowed_cidrs": ["10.20.0.0/24"]}
@@ -20,7 +20,7 @@ T1_SCOPE = {"allowed_domains": ["t1.staging.example.test"], "allowed_cidrs": ["1
 @pytest.fixture
 def agent_client(tmp_path: Path) -> Iterator[TestClient]:
     settings = make_settings(tmp_path, agent_enabled=True, recon_fixture_target="T1")
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), headers=AUTH_HEADERS) as client:
         load_synthetic_nvd(client.app.state.engine)  # type: ignore[attr-defined]
         response = client.put("/api/projects/default/scope", json=T1_SCOPE)
         assert response.status_code == 200, response.text
@@ -28,14 +28,12 @@ def agent_client(tmp_path: Path) -> Iterator[TestClient]:
 
 
 def drain_agent(peer: Any, limit: int = 400) -> list[dict[str, Any]]:
-    """Messages up to and including the agent's closing '[system] Run finished' thought."""
+    """Messages up to and including the agent's closing ``agent_status`` (state finished)."""
     messages: list[dict[str, Any]] = []
     for _ in range(limit):
         message = peer.recv()
         messages.append(message)
-        if message["type"] == "agent_thought" and message["payload"]["text"].startswith(
-            "[system] Run finished"
-        ):
+        if message["type"] == "agent_status" and message["payload"]["state"] == "finished":
             return messages
     raise AssertionError("the agent run never finished")
 

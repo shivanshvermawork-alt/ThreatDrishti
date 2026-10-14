@@ -33,10 +33,14 @@ class MessageType(StrEnum):
     TELEMETRY = "telemetry"
     TELEMETRY_ACK = "telemetry_ack"
     AGENT_THOUGHT = "agent_thought"
+    AGENT_STATUS = "agent_status"
+    ROUND_SUMMARY = "round_summary"
     TOOL_CALL = "tool_call"
     TOOL_RESULT = "tool_result"
     REVIEW_CARD = "review_card"
     REVIEW_DECISION = "review_decision"
+    HALT = "halt"
+    HALT_ACK = "halt_ack"
     ERROR = "error"
     HEARTBEAT = "heartbeat"
 
@@ -47,6 +51,7 @@ CLIENT_MESSAGE_TYPES = frozenset(
         MessageType.HELLO,
         MessageType.TELEMETRY,
         MessageType.REVIEW_DECISION,
+        MessageType.HALT,
         MessageType.HEARTBEAT,
     }
 )
@@ -69,6 +74,7 @@ class ErrorCode(StrEnum):
     NOT_IMPLEMENTED = "not_implemented"
     UNKNOWN_FINDING = "unknown_finding"
     ALREADY_REVIEWED = "already_reviewed"
+    HALTED = "halted"
     INTERNAL_ERROR = "internal_error"
 
 
@@ -131,6 +137,12 @@ class ReviewDecisionPayload(Strict):
     finding_id: ShortStr
     decision: Literal["approve", "reject"]
     note: Annotated[str, StringConstraints(max_length=2000)] | None = None
+
+
+class HaltPayload(Strict):
+    """The kill switch. The extension sends it just before closing the socket."""
+
+    reason: Annotated[str, StringConstraints(max_length=200)] | None = None
 
 
 class ErrorPayload(BaseModel):

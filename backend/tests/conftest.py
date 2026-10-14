@@ -21,12 +21,15 @@ from app.nvd.snapshot import DEFAULT_SNAPSHOT_DIR, list_snapshot_files
 from app.nvd.sync import load_snapshots
 
 TEST_JWT_SECRET = "test-secret-" + "x" * 40
+TEST_API_TOKEN = "test-api-token-" + "y" * 30
+AUTH_HEADERS = {"Authorization": f"Bearer {TEST_API_TOKEN}"}
 EXTENSION_ORIGIN = "chrome-extension://jobgkjliebahfknejfcfapcgimfhcpdp"
 
 
 def make_settings(tmp_path: Path, **overrides: object) -> Settings:
     values: dict[str, object] = {
         "jwt_secret": TEST_JWT_SECRET,
+        "api_token": TEST_API_TOKEN,
         "database_url": f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
         "llm_provider": "mock",
         "agent_enabled": False,
@@ -55,7 +58,17 @@ def engine(tmp_path: Path) -> Iterator[Engine]:
 
 @pytest.fixture
 def client(settings: Settings) -> Iterator[TestClient]:
-    """A TestClient with the lifespan running (creates the DB and seeds the default project)."""
+    """A TestClient with the lifespan running (creates the DB and seeds the default project).
+
+    It sends the REST pairing token by default; use ``anon_client`` to test without credentials.
+    """
+    with TestClient(create_app(settings), headers=AUTH_HEADERS) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def anon_client(settings: Settings) -> Iterator[TestClient]:
+    """A TestClient that sends no credentials."""
     with TestClient(create_app(settings)) as test_client:
         yield test_client
 

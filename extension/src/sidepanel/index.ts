@@ -1,18 +1,474 @@
-// Side-panel entry point: wires the WebSocket client to the UI.
+// Side panel entry point: wires the connection, the kill switch, scope management and the views.
 
-import { ReactStreamClient } from "./connection";
-import { Ui } from "./ui";
+import {
+  THEME_KEY,
+  loadScope,
+  loadSettings,
+  saveScope,
+  saveSettings,
+  type Settings,
+} from "../shared/config";
+import { KILL_SWITCH_KEY, KillSwitch, chromeStateStore, type HaltState } from "../shared/killswitch";
+import type { Envelope, ReviewCardPayload, RuntimeMessage } from "../shared/protocol";
+import { addRule, originPatternsFor, removeRule } from "../shared/scope";
+import { ApiError, exportAdvisories, getProject, listFindings, putScope, type ExportFormat } from "./api";
+import { ReactStreamClient, type ConnectionStatus } from "./connection";
+import { byId, downloadBlob, toast } from "./dom";
+import type { StatusFilter } from "./grouping";
+import {
+  applyEnvelope,
+  applyHalt,
+  initialState,
+  markBusy,
+  pushItem,
+  upsertCard,
+  type AppState,
+} from "./store";
+import {
+  renderHeader,
+  renderMeter,
+  renderReview,
+  renderScope,
+  renderStream,
+  type ReviewUi,
+  type ScopeView,
+} from "./views";
 
-const ui = new Ui();
+const DECISION_TIMEOUT_MS = 8_000;
 
-const client = new ReactStreamClient({
-  onStatus: (status, detail) => ui.setStatus(status, detail),
-  onMessage: (direction, envelope) => ui.addMessage(direction, envelope),
-  onHelloAck: (payload) => ui.setSession(payload),
-  onNote: (text, level) => ui.addNote(text, level),
+const killSwitch = new KillSwitch(chromeStateStore());
+let state: AppState = initialState();
+let settings: Settings;
+let backendCidrs: string[] = [];
+let hideSystem = false;
+let renderQueued = false;
+
+const reviewUi: ReviewUi = { filter: "pending", expanded: new Set(), canDecide: false };
+const scopeView: ScopeView = { rules: [], granted: {}, syncedAt: null, syncError: null };
+
+// ---------------------------------------------------------------------- state and rendering
+
+function setState(next: AppState): void {
+  state = next;
+  reviewUi.canDecide = state.conn.status === "connected" && !state.halted.halted;
+  if (!renderQueued) {
+    renderQueued = true;
+    requestAnimationFrame(() => {
+      renderQueued = false;
+      render();
+    });
+  }
+}
+
+function render(): void {
+  renderHeader(state);
+  renderMeter(state);
+  renderStream(state, hideSystem);
+  renderReview(state, reviewUi, { onDecision });
+}
+
+function note(text: string, level: "info" | "warn" | "error"): void {
+  if (level === "info") return; // routine connection chatter stays out of the stream
+  setState(pushItem(state, { kind: level === "error" ? "error" : "note", title: level === "error" ? "Problem" : "Note", text }));
+}
+
+// ---------------------------------------------------------------------- connection
+
+const client = new ReactStreamClient(
+  {
+    onStatus(status: ConnectionStatus, detail: string) {
+      if (killSwitch.isHalted()) {
+        setState({ ...state, conn: { status: "halted", detail: "Kill switch pressed" } });
+        return;
+      }
+      setState({ ...state, conn: { status, detail } });
+    },
+    onEnvelope(envelope: Envelope) {
+      setState(applyEnvelope(state, envelope));
+      if (envelope.type === "error") {
+        const message = String((envelope.payload as { message?: unknown }).message ?? "error");
+        toast(message, "bad");
+      }
+    },
+    onHelloAck() {
+      void afterConnected();
+    },
+    onNote: note,
+  },
+  () => killSwitch.isHalted(),
+);
+
+async function afterConnected(): Promise<void> {
+  void restoreFindings();
+  void syncScopeFromBackend();
+  try {
+    const reply = (await chrome.runtime.sendMessage({ type: "td.getBuffered" } satisfies RuntimeMessage)) as
+      | { telemetry?: object[] }
+      | undefined;
+    for (const telemetry of reply?.telemetry ?? []) client.sendTelemetry(telemetry);
+  } catch {
+    // the service worker had nothing for us
+  }
+}
+
+async function restoreFindings(): Promise<void> {
+  try {
+    const cards = await listFindings(settings);
+    // Build on the state as it is NOW: messages arrived while the request was in flight.
+    let next = state;
+    for (const card of cards) next = upsertCard(next, card);
+    setState(next);
+  } catch (error) {
+    note(`Could not load earlier findings: ${message(error)}`, "warn");
+  }
+}
+
+// Telemetry from the service worker. Answer {ok:true} only when it really went out; otherwise the
+// worker keeps it buffered. A halted panel never takes any.
+chrome.runtime.onMessage.addListener((raw: RuntimeMessage, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || raw?.type !== "td.telemetry") return false;
+  const telemetry = raw.telemetry as { url?: string; headers?: object; script_urls?: unknown[]; dom_markers?: unknown[] };
+  const sent = !killSwitch.isHalted() && client.sendTelemetry(telemetry as object);
+  if (sent) {
+    const host = safeHost(telemetry.url);
+    setState(
+      pushItem(
+        { ...state, target: host ?? state.target },
+        {
+          kind: "telemetry",
+          title: "Page captured",
+          text: `${host ?? "page"}: ${Object.keys(telemetry.headers ?? {}).length} header(s), ${telemetry.script_urls?.length ?? 0} script URL(s), ${telemetry.dom_markers?.length ?? 0} marker(s). Cookie values and query tokens were removed in the browser.`,
+        },
+      ),
+    );
+  }
+  sendResponse({ ok: sent });
+  return false;
 });
 
-ui.onReconnect(() => client.reconnectNow());
-window.addEventListener("pagehide", () => client.stop());
+// ---------------------------------------------------------------------- kill switch
 
-client.start();
+async function onKill(): Promise<void> {
+  client.halt("kill switch pressed"); // close the socket first, synchronously
+  try {
+    await killSwitch.halt("kill switch pressed"); // persists; the worker follows via storage events
+  } catch {
+    toast("Halted, but the state could not be saved. Keep the panel open.", "bad");
+  }
+}
+
+async function onRearm(): Promise<void> {
+  try {
+    await killSwitch.rearm();
+    toast("Re-armed", "good");
+  } catch {
+    toast("Could not save the re-armed state.", "bad");
+  }
+}
+
+function onHaltChanged(halt: HaltState): void {
+  if (halt.halted === state.halted.halted && state.halted.at === halt.at) return;
+  if (halt.halted) {
+    client.halt("kill switch pressed");
+    setState(applyHalt(state, halt));
+    toast("HALTED: capture stopped, connection closed", "bad");
+  } else {
+    setState(applyHalt(state, halt));
+    client.start();
+  }
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes[KILL_SWITCH_KEY]) killSwitch.applyExternal(changes[KILL_SWITCH_KEY].newValue);
+});
+
+// ---------------------------------------------------------------------- review and export
+
+function onDecision(card: ReviewCardPayload, decision: "approve" | "reject"): void {
+  if (!client.sendDecision(card.finding_id, decision)) {
+    toast("Not connected: the decision was not sent.", "bad");
+    return;
+  }
+  setState(markBusy(state, card.finding_id));
+  setTimeout(() => {
+    if (state.busy.includes(card.finding_id)) {
+      setState({ ...state, busy: state.busy.filter((id) => id !== card.finding_id) });
+    }
+  }, DECISION_TIMEOUT_MS);
+}
+
+async function onExport(format: ExportFormat): Promise<void> {
+  try {
+    const { blob, filename } = await exportAdvisories(settings, format);
+    downloadBlob(blob, filename);
+    toast(`Exported ${filename}`, "good");
+  } catch (error) {
+    toast(`Export failed: ${message(error)}`, "bad");
+  }
+}
+
+// ---------------------------------------------------------------------- scope
+
+async function refreshScopeView(): Promise<void> {
+  const stored = await loadScope();
+  scopeView.rules = stored.domains;
+  scopeView.syncedAt = stored.syncedAt;
+  const granted: Record<string, boolean> = {};
+  for (const rule of stored.domains) {
+    try {
+      granted[rule] = await chrome.permissions.contains({ origins: originPatternsFor([rule]) });
+    } catch {
+      granted[rule] = false;
+    }
+  }
+  scopeView.granted = granted;
+  renderScope(scopeView, (rule) => void removeScopeRule(rule), (rule) => void grantRule(rule));
+}
+
+function showScopeError(text: string | null): void {
+  const el = byId("scope-error");
+  el.hidden = text === null;
+  el.textContent = text ?? "";
+}
+
+async function pushScopeToBackend(domains: string[]): Promise<string[]> {
+  const response = await putScope(settings, domains, backendCidrs);
+  backendCidrs = response.scope.allowed_cidrs;
+  const accepted = response.scope.allowed_domains; // canonical form: the backend decides
+  await saveScope({ domains: accepted, syncedAt: new Date().toISOString() });
+  scopeView.syncError = null;
+  return accepted;
+}
+
+async function addScopeRule(input: string): Promise<void> {
+  showScopeError(null);
+  const current = (await loadScope()).domains;
+  const result = addRule(current, input);
+  if (!result.ok) {
+    showScopeError(result.error);
+    return;
+  }
+  // chrome.permissions.request needs a user gesture, so it comes first, straight from the submit.
+  const patterns = originPatternsFor([result.rule]);
+  let granted = false;
+  try {
+    granted = await chrome.permissions.request({ origins: patterns });
+  } catch (error) {
+    showScopeError(`Chrome refused the access request: ${message(error)}`);
+    return;
+  }
+  if (!granted) {
+    showScopeError(`Access to ${result.rule} was not granted, so it was not added.`);
+    return;
+  }
+  try {
+    await ensureBackendCidrs();
+    await pushScopeToBackend(result.rules);
+    byId<HTMLInputElement>("scope-input").value = "";
+    toast(`${result.rule} added`, "good");
+  } catch (error) {
+    scopeView.syncError = message(error);
+    showScopeError(`The backend did not accept it: ${message(error)}`);
+    await releaseUnusedPermissions(patterns, current);
+  }
+  await refreshScopeView();
+}
+
+async function removeScopeRule(rule: string): Promise<void> {
+  showScopeError(null);
+  const current = (await loadScope()).domains;
+  const remaining = removeRule(current, rule);
+  try {
+    await ensureBackendCidrs();
+    await pushScopeToBackend(remaining);
+    await releaseUnusedPermissions(originPatternsFor([rule]), remaining);
+  } catch (error) {
+    scopeView.syncError = message(error);
+    showScopeError(`The backend did not accept the change: ${message(error)}`);
+  }
+  await refreshScopeView();
+}
+
+async function grantRule(rule: string): Promise<void> {
+  try {
+    const ok = await chrome.permissions.request({ origins: originPatternsFor([rule]) });
+    if (!ok) toast("Access was not granted.", "bad");
+  } catch (error) {
+    toast(message(error), "bad");
+  }
+  await refreshScopeView();
+}
+
+/** Drop browser access that no remaining scope rule needs. */
+async function releaseUnusedPermissions(patterns: string[], remaining: string[]): Promise<void> {
+  const stillNeeded = new Set(originPatternsFor(remaining));
+  const unused = patterns.filter((p) => !stillNeeded.has(p));
+  if (unused.length === 0) return;
+  try {
+    await chrome.permissions.remove({ origins: unused });
+  } catch {
+    // best effort
+  }
+}
+
+async function ensureBackendCidrs(): Promise<void> {
+  const project = await getProject(settings);
+  backendCidrs = project.scope.allowed_cidrs; // PUT replaces the whole scope; keep the CIDRs as they are
+}
+
+/** The backend is the authority: adopt its domain list when it differs from ours. */
+async function syncScopeFromBackend(): Promise<void> {
+  try {
+    const project = await getProject(settings);
+    backendCidrs = project.scope.allowed_cidrs;
+    const local = (await loadScope()).domains;
+    const remote = project.scope.allowed_domains;
+    if (JSON.stringify([...local].sort()) !== JSON.stringify([...remote].sort())) {
+      await saveScope({ domains: remote, syncedAt: new Date().toISOString() });
+      note("Scope was replaced by the backend's list (the backend is the authority).", "warn");
+    } else {
+      await saveScope({ domains: remote, syncedAt: new Date().toISOString() });
+    }
+    scopeView.syncError = null;
+  } catch (error) {
+    scopeView.syncError = message(error);
+  }
+  await refreshScopeView();
+}
+
+// ---------------------------------------------------------------------- settings and theme
+
+function fillSettings(): void {
+  byId<HTMLInputElement>("set-backend").value = settings.backendUrl;
+  byId<HTMLInputElement>("set-project").value = settings.projectId;
+  byId<HTMLInputElement>("set-token").value = settings.apiToken;
+}
+
+async function onSaveSettings(): Promise<void> {
+  const backendUrl = byId<HTMLInputElement>("set-backend").value.trim().replace(/\/+$/, "");
+  const out = byId("settings-msg");
+  try {
+    const parsed = new URL(backendUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("bad scheme");
+  } catch {
+    out.textContent = "The backend URL must start with http:// or https://";
+    return;
+  }
+  settings = {
+    backendUrl,
+    projectId: byId<HTMLInputElement>("set-project").value.trim() || "default",
+    apiToken: byId<HTMLInputElement>("set-token").value.trim(),
+  };
+  await saveSettings(settings);
+  out.textContent = "Saved.";
+  setState({ ...state, conn: { status: "connecting", detail: "Reconnecting..." } });
+  client.reconnectNow();
+}
+
+type ThemeChoice = "auto" | "light" | "dark";
+let theme: ThemeChoice = "auto";
+
+function applyTheme(): void {
+  if (theme === "auto") delete document.documentElement.dataset["theme"];
+  else document.documentElement.dataset["theme"] = theme;
+  byId("theme").title = `Theme: ${theme} (click to change)`;
+}
+
+async function cycleTheme(): Promise<void> {
+  theme = theme === "auto" ? "light" : theme === "light" ? "dark" : "auto";
+  applyTheme();
+  try {
+    await chrome.storage.local.set({ [THEME_KEY]: theme });
+  } catch {
+    // cosmetic only
+  }
+}
+
+// ---------------------------------------------------------------------- tabs and controls
+
+function showTab(name: string): void {
+  for (const tab of document.querySelectorAll<HTMLButtonElement>(".tab")) {
+    tab.setAttribute("aria-selected", String(tab.dataset["tab"] === name));
+  }
+  for (const view of document.querySelectorAll<HTMLElement>(".view")) {
+    view.hidden = view.dataset["view"] !== name;
+  }
+  if (name === "scope") void refreshScopeView();
+}
+
+function wireControls(): void {
+  for (const tab of document.querySelectorAll<HTMLButtonElement>(".tab")) {
+    tab.addEventListener("click", () => showTab(tab.dataset["tab"] ?? "live"));
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".seg-btn")) {
+    button.addEventListener("click", () => {
+      reviewUi.filter = (button.dataset["filter"] ?? "pending") as StatusFilter;
+      render();
+    });
+  }
+  byId("kill").addEventListener("click", () => void onKill());
+  byId("rearm").addEventListener("click", () => void onRearm());
+  byId("theme").addEventListener("click", () => void cycleTheme());
+  byId("reconnect").addEventListener("click", () => client.reconnectNow());
+  byId("export-md").addEventListener("click", () => void onExport("markdown"));
+  byId("export-json").addEventListener("click", () => void onExport("json"));
+  byId("clear-stream").addEventListener("click", () => setState({ ...state, stream: [] }));
+  byId<HTMLInputElement>("hide-system").addEventListener("change", (event) => {
+    hideSystem = (event.target as HTMLInputElement).checked;
+    render();
+  });
+  byId("scope-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void addScopeRule(byId<HTMLInputElement>("scope-input").value);
+  });
+  byId("settings-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void onSaveSettings();
+  });
+}
+
+// ---------------------------------------------------------------------- helpers
+
+function message(error: unknown): string {
+  return error instanceof ApiError || error instanceof Error ? error.message : String(error);
+}
+
+function safeHost(url: string | undefined): string | null {
+  try {
+    return url ? new URL(url).host : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------- start
+
+async function main(): Promise<void> {
+  wireControls();
+  try {
+    const stored = await chrome.storage.local.get(THEME_KEY);
+    const value = stored[THEME_KEY];
+    theme = value === "light" || value === "dark" ? value : "auto";
+  } catch {
+    theme = "auto";
+  }
+  applyTheme();
+
+  settings = await loadSettings();
+  fillSettings();
+  const halt = await killSwitch.load();
+  killSwitch.subscribe(onHaltChanged); // after load(): opening a halted panel is not a new halt
+  state = { ...state, halted: halt, conn: halt.halted ? { status: "halted", detail: "Kill switch pressed" } : state.conn };
+  render();
+  await refreshScopeView();
+
+  if (halt.halted) return; // stays halted until the user re-arms
+  if (!settings.apiToken) {
+    setState({ ...state, conn: { status: "unauthorized", detail: "Paste the pairing token in Settings to connect." } });
+    showTab("settings");
+    return;
+  }
+  client.start();
+}
+
+void main();

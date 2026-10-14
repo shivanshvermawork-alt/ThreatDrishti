@@ -5,14 +5,24 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app import PROTOCOL_VERSION, __version__
-from app.config import LOCALHOST_ORIGIN_REGEX, Settings, get_settings
+from app.agent.loop import review_card
+from app.auth import (
+    Principal,
+    ensure_project_access,
+    require_api_token,
+    require_auth,
+    resolve_api_token,
+)
+from app.config import Settings, get_settings
 from app.db import (
     create_audit_session,
     create_db_engine,
@@ -22,7 +32,8 @@ from app.db import (
     seed_default_project,
     write_audit,
 )
-from app.models import Project
+from app.export import approved_findings, build_export, render_markdown
+from app.models import Finding, Project
 from app.schemas import (
     HealthResponse,
     ProjectCreate,
@@ -58,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         init_db(engine)
         seed_default_project(engine)
         app.state.engine = engine
+        app.state.api_token = resolve_api_token(settings)
         get_registry()  # build + freeze the tool whitelist now, so a failure is a start-up failure
         if settings.jwt_secret_is_ephemeral:
             logger.warning(
@@ -72,24 +84,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             engine.dispose()
 
+    # The interactive docs would document (and tempt people to expose) the API: off.
     app = FastAPI(
         title="ThreatDrishtiAI",
         version=__version__,
         description="Passive, read-only, human-approved web threat reconnaissance.",
         lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
     )
     app.state.settings = settings
     app.state.active_sessions = set()
+    app.state.api_token = ""  # replaced in lifespan; empty never matches a bearer token
 
+    # CORS: only the browser extension's origin. Web pages (even on localhost) get no CORS headers.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.allowed_origins,
-        allow_origin_regex=LOCALHOST_ORIGIN_REGEX,
+        allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT"],
         allow_headers=["Content-Type", "Authorization"],
         allow_credentials=False,
     )
     app.include_router(ws_router)
+    # Every REST route except /health hangs off one of these two routers (tests enforce it).
+    token_router = APIRouter(dependencies=[Depends(require_api_token)])
+    auth_router = APIRouter(dependencies=[Depends(require_auth)])
 
     # ------------------------------------------------------------------ REST
 
@@ -114,7 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             jwt_secret_ephemeral=settings.jwt_secret_is_ephemeral,
         )
 
-    @app.post("/api/session", response_model=SessionResponse)
+    @token_router.post("/api/session", response_model=SessionResponse)
     async def create_session(body: SessionRequest, request: Request) -> SessionResponse:
         engine = request.app.state.engine
         project = await run_db(get_project, engine, body.project_id)
@@ -144,7 +164,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ttl_seconds=settings.session_ttl_seconds,
         )
 
-    @app.post("/api/projects", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
+    @token_router.post(
+        "/api/projects", response_model=ProjectRead, status_code=status.HTTP_201_CREATED
+    )
     async def create_project(body: ProjectCreate, request: Request) -> ProjectRead:
         engine = request.app.state.engine
 
@@ -171,15 +193,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return _project_to_read(project)
 
-    @app.get("/api/projects/{project_id}", response_model=ProjectRead)
-    async def read_project(project_id: str, request: Request) -> ProjectRead:
+    @auth_router.get("/api/projects/{project_id}", response_model=ProjectRead)
+    async def read_project(
+        project_id: str, request: Request, principal: Annotated[Principal, Depends(require_auth)]
+    ) -> ProjectRead:
+        ensure_project_access(principal, project_id)
         project = await run_db(get_project, request.app.state.engine, project_id)
         if project is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown project_id")
         return _project_to_read(project)
 
-    @app.put("/api/projects/{project_id}/scope", response_model=ProjectRead)
-    async def update_scope(project_id: str, body: ScopeConfig, request: Request) -> ProjectRead:
+    @auth_router.put("/api/projects/{project_id}/scope", response_model=ProjectRead)
+    async def update_scope(
+        project_id: str,
+        body: ScopeConfig,
+        request: Request,
+        principal: Annotated[Principal, Depends(require_auth)],
+    ) -> ProjectRead:
+        ensure_project_access(principal, project_id)
         engine = request.app.state.engine
 
         def update() -> Project | None:
@@ -207,6 +238,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         return _project_to_read(project)
 
+    @auth_router.get("/api/projects/{project_id}/findings")
+    async def list_project_findings(
+        project_id: str,
+        request: Request,
+        principal: Annotated[Principal, Depends(require_auth)],
+        finding_status: str | None = Query(default=None, alias="status", max_length=16),
+    ) -> dict[str, Any]:
+        """Review cards of a project (any status), so a reopened panel can show them again."""
+        ensure_project_access(principal, project_id)
+        engine = request.app.state.engine
+        if await run_db(get_project, engine, project_id) is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown project_id")
+
+        def load() -> list[Finding]:
+            with Session(engine) as session:
+                statement = select(Finding).where(Finding.project_id == project_id)
+                if finding_status:
+                    statement = statement.where(Finding.status == finding_status)
+                return list(session.exec(statement.order_by(Finding.created_at)).all())  # type: ignore[arg-type]
+
+        findings = await run_db(load)
+        return {"findings": [review_card(f) for f in findings]}
+
+    @auth_router.get("/api/projects/{project_id}/export")
+    async def export_findings(
+        project_id: str,
+        request: Request,
+        principal: Annotated[Principal, Depends(require_auth)],
+        export_format: str = Query(default="json", alias="format", pattern="^(json|markdown)$"),
+        session_id: str | None = Query(default=None, max_length=64),
+    ) -> Any:
+        """Approved findings only, as a JSON or Markdown advisory document."""
+        ensure_project_access(principal, project_id)
+        engine = request.app.state.engine
+        project = await run_db(get_project, engine, project_id)
+        if project is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "unknown project_id")
+        findings = await run_db(approved_findings, engine, project_id, session_id)
+        document = build_export(project, findings, reporter=settings.reporter_name)
+        await run_db(
+            write_audit,
+            engine,
+            actor="human",
+            action="advisory_exported",
+            detail={
+                "format": export_format,
+                "advisories": document["advisory_count"],
+                "session_id": session_id,
+            },
+            project_id=project_id,
+        )
+        stem = f"threatdrishti-advisories-{project_id}"
+        if export_format == "markdown":
+            return PlainTextResponse(
+                render_markdown(document),
+                media_type="text/markdown; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{stem}.md"'},
+            )
+        return JSONResponse(
+            document, headers={"Content-Disposition": f'attachment; filename="{stem}.json"'}
+        )
+
+    app.include_router(token_router)
+    app.include_router(auth_router)
     return app
 
 

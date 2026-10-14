@@ -16,11 +16,14 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Pinned by the "key" field in extension/manifest.json, so it is identical on every machine.
 EXTENSION_ORIGIN = "chrome-extension://jobgkjliebahfknejfcfapcgimfhcpdp"
 
-# Any port on loopback is always acceptable as an origin (dev tools, tests, Swagger UI).
+# Any port on loopback is always acceptable as a WebSocket origin (dev tools, tests). REST/CORS is
+# stricter: only the extension origin(s) (see ``Settings.cors_origins``).
 LOCALHOST_ORIGIN_REGEX = r"^http://(localhost|127\.0\.0\.1)(:\d{1,5})?$"
 _LOCALHOST_ORIGIN = re.compile(LOCALHOST_ORIGIN_REGEX)
 
 MIN_JWT_SECRET_LENGTH = 32
+MIN_API_TOKEN_LENGTH = 24
+EXTENSION_ORIGIN_PREFIX = "chrome-extension://"
 
 
 class Settings(BaseSettings):
@@ -55,6 +58,14 @@ class Settings(BaseSettings):
     # Auth
     jwt_secret: SecretStr = SecretStr("")
     session_ttl_seconds: int = Field(default=1800, ge=60, le=86_400)
+    # Static bearer token for the REST API (Phase 5). It is the "pairing token" the user pastes into
+    # the extension once; it is required for POST /api/session and accepted on every other REST
+    # endpoint. If empty, a random one is created once and kept in ``api_token_file``.
+    api_token: SecretStr = SecretStr("")
+    api_token_file: Path = REPO_ROOT / ".api_token"
+
+    # Name printed as "reporter" in exported advisories (empty = "not specified").
+    reporter_name: str = Field(default="", max_length=200)
 
     # Storage
     database_url: str = "sqlite:///./threat_drishti.db"
@@ -71,6 +82,11 @@ class Settings(BaseSettings):
 
     # Set when JWT_SECRET was empty and a throwaway secret was generated.
     jwt_secret_is_ephemeral: bool = Field(default=False, exclude=True)
+
+    @property
+    def cors_origins(self) -> list[str]:
+        """Origins allowed by CORS: browser-extension origins only (never web pages)."""
+        return [o for o in self.allowed_origins if o.startswith(EXTENSION_ORIGIN_PREFIX)]
 
     @field_validator("recon_fixture_target", mode="before")
     @classmethod
@@ -96,6 +112,10 @@ class Settings(BaseSettings):
             self.jwt_secret_is_ephemeral = True
         elif len(secret) < MIN_JWT_SECRET_LENGTH:
             raise ValueError(f"JWT_SECRET must be at least {MIN_JWT_SECRET_LENGTH} characters long")
+
+        token = self.api_token.get_secret_value()
+        if token and len(token) < MIN_API_TOKEN_LENGTH:
+            raise ValueError(f"API_TOKEN must be at least {MIN_API_TOKEN_LENGTH} characters long")
 
         if self.llm_provider == "gemini" and not self.gemini_api_key.get_secret_value():
             raise ValueError(

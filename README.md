@@ -10,9 +10,10 @@ Safety is enforced in code, not prompts: the agent has exactly four read-only to
 checked against a server-side scope, and a CVE can only be shown if a deterministic version-range
 match found it. Full design: [`docs/SPEC.md`](docs/SPEC.md).
 
-**Status: Phase 4 done.** Spec, backend skeleton, local NVD mirror with a rule-based CPE version
-matcher, the real `nvd_cve_search` tool, the three passive recon tools (fingerprint, crt.sh,
-exposure, each with an offline fixture mode) and the gated ReAct agent are working. Each phase has its own section below.
+**Status: Phase 5 done.** Spec, backend, local NVD mirror with a rule-based CPE version matcher,
+the four read-only tools, the gated ReAct agent, authenticated REST, a Chrome extension that
+captures in-scope telemetry passively and streams the agent live, human review cards with a kill
+switch, and advisory export are working. Each phase has its own section below.
 
 | Phase | Scope |
 |-------|-------|
@@ -21,7 +22,8 @@ exposure, each with an offline fixture mode) and the gated ReAct agent are worki
 | 2 | NVD sync + CVE matcher + `nvd_cve_search` - done |
 | 3 | Recon tools (fingerprint, crt.sh, exposure), egress guard, fixtures - done |
 | 4 | ReAct agent with the LLM (mock or Gemini), gate, review cards - done |
-| 5 | Staging benchmark, evaluation, REST authentication, extension integration |
+| 5 | Full extension (passive capture, scope, kill switch, review UI), REST authentication, advisory export - done |
+| 6 | Staging benchmark and evaluation |
 
 ## Prerequisites
 
@@ -71,13 +73,17 @@ npm run build
 
 7. In Chrome open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and
    select `extension\dist`.
-8. Click the ThreatDrishtiAI toolbar icon (pin it from the puzzle-piece menu if you cannot see it).
-   The side panel opens, and within a second the status pill should turn **green: Connected**. The
-   log shows the `hello`, `hello_ack` messages and the four whitelisted tools appear in the Session
-   card.
+8. **Pair the extension with the backend** (once). Every REST endpoint except `/health` needs a
+   bearer token. Either set `API_TOKEN=` (24+ characters) in `.env`, or start the backend once and
+   read the one it created:
+   ```powershell
+   Get-Content .\.api_token
+   ```
+   Click the ThreatDrishtiAI toolbar icon (pin it from the puzzle-piece menu if you cannot see it),
+   open **Settings**, paste the token and press *Save and reconnect*. The status pill turns **green:
+   Connected** and the four whitelisted tools appear under Session.
 
-Bind address: keep the backend on `127.0.0.1`. `POST /api/session` has no user authentication in
-Phase 1 (see SPEC section 9.3).
+Bind address: keep the backend on `127.0.0.1` (SPEC section 9.3 and 11.1).
 
 ### Extension ID
 
@@ -92,7 +98,9 @@ The `default` project starts with an **empty scope, so all telemetry is rejected
 accepted telemetry message, put a domain you own or a lab host in scope:
 
 ```powershell
+$token = (Get-Content .\.api_token).Trim()    # or the API_TOKEN from .env
 Invoke-RestMethod -Method Put -Uri http://127.0.0.1:8000/api/projects/default/scope `
+  -Headers @{ Authorization = "Bearer $token" } `
   -ContentType "application/json" `
   -Body '{"allowed_domains":["example.com"],"allowed_cidrs":["10.20.0.0/24"]}'
 ```
@@ -206,6 +214,62 @@ The CLI writes `pending` findings into the database under project `bench-<target
 WebSocket path against fixtures, set `RECON_FIXTURE_TARGET=T1` in `.env` and put that target's scope
 (see `evaluation\fixtures\T1\meta.json`) on a project.
 
+## Phase 5: extension, review flow and export
+
+The extension is now the whole front end: it watches pages **you** browse, but only for domains you
+put in scope, and it never sends or changes a request.
+
+**What it captures** (SPEC section 11.3): response headers (an allow-list only), script URLs, the
+server IP (`remote_ip`), cookie **names**, and a few DOM markers (`meta generator`, page title, a
+fixed list of library version strings). Cookie values, `Authorization`, `Set-Cookie` values, custom
+headers and query-string tokens are removed in the browser before anything is sent. Pages outside
+the scope are ignored and nothing about them is stored. The listeners are observe-only: there is no
+`webRequestBlocking` and no `<all_urls>` permission (tests fail the build if either appears).
+
+**Using it**
+
+1. *Settings*: paste the pairing token (see Setup step 8).
+2. *Scope*: add a domain (`example.com` covers its subdomains, `*.example.com` only subdomains).
+   Chrome asks for access to that domain only. `*`, `*.com`, IP addresses and ranges are refused,
+   and the backend re-validates every rule: it is the final authority. For the local benchmark hosts
+   (private IPs) set the CIDRs through the API, see "Trying the scope check by hand".
+3. Browse an in-scope site. *Live* shows the agent's thoughts, tool calls and results, the rounds
+   used (x/5) and a confidence meter that moves each round.
+4. *Review*: findings are grouped by severity; each group shows the top 5 by CVSS and expands on
+   click. A card shows the CVE, CVSS, the version bounds that fired, when the NVD data was loaded,
+   the page it was seen on and the evidence. **Approve** or **Reject**; nothing else happens.
+5. *Export approved* (Markdown or JSON): an advisory document with approved findings only, in an
+   ISO/IEC 29147-style structure (SPEC section 11.6), with a disclaimer that nothing was verified or
+   exploited.
+6. **Kill switch** (always visible): closes the connection, removes the capture listeners, clears
+   in-memory telemetry and shows HALTED. It stays halted across restarts until you press Re-arm.
+
+**Backend additions**: bearer-token authentication on every REST endpoint but `/health`, CORS for
+the extension origin only, a `halt` message that cancels the running agent and writes an audit row,
+`GET /api/projects/{id}/findings` and `GET /api/projects/{id}/export`, and review cards that carry
+the matched rule and the NVD timestamp.
+
+```powershell
+# Extension: build, typecheck, unit tests (no browser needed)
+cd extension
+npm run build
+npm run typecheck
+npm test
+
+# Look at the panel without Chrome or a backend (fake data; open http://localhost:5179/)
+npm run preview
+```
+
+```powershell
+# Backend tests for this phase
+cd ..
+.\.venv\Scripts\python.exe -m pytest backend\tests\test_rest_auth.py backend\tests\test_phase5_flow.py backend\tests\test_extension_contract.py
+```
+
+To see the whole flow without a live model: set `RECON_FIXTURE_TARGET=T1` in `.env` (the agent then
+reads the fixture's recon data instead of the network), put `t1.staging.example.test` in the scope
+and browse a page that is in scope. The mock model drives the agent; no key is needed.
+
 ## Layout
 
 ```
@@ -219,6 +283,8 @@ backend/app/agent/  ReAct loop, LLM providers, sanitizer, confidence, review sto
 data/nvd_snapshot/  raw NVD JSON saved by `sync --save-snapshot`
 backend/tests/      pytest suite incl. test_safety_contracts.py
 extension/          TypeScript MV3 extension (esbuild -> extension/dist)
+extension/src/capture, shared, page, sidepanel   capture controller, redaction/scope/kill switch, injected readers, UI
+extension/tests/    node:test unit tests (npm test)
 docs/SPEC.md        the written specification
 evaluation/         benchmark placeholder (Phase 5)
 ```
@@ -231,6 +297,8 @@ evaluation/         benchmark placeholder (Phase 5)
 | Lint / format | `ruff check .` / `ruff format .` |
 | Rebuild extension | `cd extension; npm run build` (or `npm run watch`) |
 | Typecheck only | `cd extension; npm run typecheck` |
+| Extension unit tests | `cd extension; npm test` |
+| Preview the panel with fake data | `cd extension; npm run preview` |
 | Regenerate icons | `cd extension; npm run icons` |
 
 After rebuilding, click the reload arrow on the extension card in `chrome://extensions`, and reopen
@@ -244,5 +312,9 @@ the side panel.
   extension ID matches `ALLOWED_ORIGINS`.
 - **Tokens stop working after a restart** - `JWT_SECRET` is empty, so a new random one is used each
   start. Set it in `.env`.
+- **Grey "Not paired" pill / 401 in the log** - the pairing token in Settings is missing or wrong. Use
+  `Get-Content .\.api_token` (or the `API_TOKEN` in `.env`).
+- **Nothing is captured** - is the domain in Scope with browser access granted (green chip)? Is the
+  panel showing HALTED? Reload the page after adding a domain.
 - **Port 8000 in use** - the extension's `host_permissions` and CSP are fixed to port 8000; free the
   port or update both in `manifest.json` and `src/shared/config.ts`.

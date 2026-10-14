@@ -209,7 +209,16 @@ class TestMockAgentOnEveryTarget:
     ) -> None:
         result, recorder, _ = await run_agent(nvd, settings, target=target)
         kinds = [t for t, _ in recorder.messages]
-        assert kinds[0] is MessageType.AGENT_THOUGHT
+        assert kinds[0] is MessageType.AGENT_STATUS
+        assert recorder.of(MessageType.AGENT_STATUS)[0]["state"] == "started"
+        assert MessageType.AGENT_THOUGHT in kinds
+        assert kinds[-1] is MessageType.AGENT_STATUS
+        finished = recorder.of(MessageType.AGENT_STATUS)[-1]
+        assert finished["state"] == "finished" and finished["rounds"] == len(result.rounds)
+        assert finished["findings"] == len(result.findings)
+        summaries = recorder.of(MessageType.ROUND_SUMMARY)
+        assert [m["round"] for m in summaries] == list(range(1, len(result.rounds) + 1))
+        assert all(m["max_rounds"] == 5 and m["tool_calls_used"] <= 20 for m in summaries)
         assert kinds.count(MessageType.TOOL_CALL) == kinds.count(MessageType.TOOL_RESULT)
         assert kinds.count(MessageType.REVIEW_CARD) == len(result.findings)
         calls = {p["call_id"] for p in recorder.of(MessageType.TOOL_CALL)}
@@ -217,6 +226,12 @@ class TestMockAgentOnEveryTarget:
         for card in recorder.of(MessageType.REVIEW_CARD):
             assert card["status"] == "pending" and card["cve_id"].startswith("CVE-2099-")
             assert set(card["confidence_breakdown"]) >= {"product_identified", "cpe_range_match"}
+            # the card carries what the reviewer needs to judge it (Phase 5)
+            assert card["cvss_v3_score"] is not None
+            assert card["matched_rule"]["criteria"].startswith("cpe:2.3:")
+            assert card["matched_rule"]["checks"], "the version bounds that fired are listed"
+            assert card["nvd_data_as_of"], "the NVD data timestamp is shown"
+            assert card["target_url"].startswith("http")
 
     async def test_every_step_is_in_the_audit_log(self, nvd: Engine, settings: Settings) -> None:
         result, _, session_id = await run_agent(nvd, settings, target="T1")

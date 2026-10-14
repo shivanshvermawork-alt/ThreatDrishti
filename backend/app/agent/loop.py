@@ -31,8 +31,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import anyio
 from sqlalchemy import Engine
+from sqlmodel import Session
 
+from app.agent.cards import KIND_NVD_RULE, KIND_OBSERVATION, card_details
 from app.agent.confidence import (
     STOP_THRESHOLD,
     Indicators,
@@ -65,6 +68,7 @@ from app.grounding.gate import (
     gate_candidates,
     scrub_unverified_ids,
 )
+from app.grounding.nvd_lookup import sync_state
 from app.models import FINDING_PENDING, Finding, new_id
 from app.recon.fixtures import DEFAULT_FIXTURES_DIR
 from app.schemas import MessageType
@@ -261,6 +265,15 @@ class AgentLoop:
             )
 
         await self._audit("agent_started", {"provider": self.provider.name, "target": self.target})
+        await self._emit(
+            MessageType.AGENT_STATUS,
+            {
+                "state": "started",
+                "url": url,
+                "max_rounds": self.config.max_rounds,
+                "provider": self.provider.name,
+            },
+        )
         prepared = prepare_untrusted(self.raw_telemetry, "telemetry")
         self.prepared_telemetry = prepared.data
         await self._flag(prepared.flags, "telemetry")
@@ -275,7 +288,16 @@ class AgentLoop:
         )
         result = AgentRunResult("completed", "max_rounds")
         with use_runtime(runtime):
-            stop = await self._rounds(result)
+            try:
+                stop = await self._rounds(result)
+            except asyncio.CancelledError:
+                # Kill switch or disconnect: record it, then let the cancellation continue.
+                with anyio.CancelScope(shield=True):
+                    await self._audit(
+                        "agent_cancelled",
+                        {"rounds": len(result.rounds), "tool_calls": self._calls_total},
+                    )
+                raise
             result.stop_reason = stop
             if stop == "llm_failed":
                 result.status = "llm_failed"
@@ -301,6 +323,20 @@ class AgentLoop:
             for t in self.state.technologies
         ]
         result.unresolved = [t.name for t in self.state.open_hypotheses()]
+        await self._emit(
+            MessageType.AGENT_STATUS,
+            {
+                "state": "finished",
+                "status": result.status,
+                "stop_reason": result.stop_reason,
+                "rounds": len(result.rounds),
+                "max_rounds": self.config.max_rounds,
+                "tool_calls": self._calls_total,
+                "findings": len(result.findings),
+                "rejected_candidates": len(result.rejected),
+                "unresolved": result.unresolved,
+            },
+        )
         await self._audit(
             "agent_finished",
             {
@@ -353,6 +389,17 @@ class AgentLoop:
                 open_count,
             )
             result.rounds.append(summary)
+            await self._emit(
+                MessageType.ROUND_SUMMARY,
+                {
+                    "round": round_no,
+                    "max_rounds": self.config.max_rounds,
+                    "confidence": confidence,
+                    "open_hypotheses": open_count,
+                    "tool_calls_used": self._calls_total,
+                    "stop_threshold": self.config.stop_threshold,
+                },
+            )
             self._history.append(
                 {
                     "round": round_no,
@@ -876,7 +923,37 @@ class AgentLoop:
             {"kind": "observed", **{k: e.get(k) for k in ("source", "detail", "weight", "version")}}
             for e in tech.evidence
         ]
-        evidence.append({"kind": "nvd_rule", "detail": fired.describe(), "rule_id": fired.rule_id})
+        as_of = await run_db(
+            _nvd_data_as_of, self.engine, gated.observed.vendor, gated.observed.product
+        )
+        evidence.append(
+            {
+                "kind": KIND_NVD_RULE,
+                "detail": fired.describe(),
+                "rule_id": fired.rule_id,
+                "matched_rule": {
+                    "criteria": fired.criteria,
+                    "kind": fired.kind,
+                    "rule_id": fired.rule_id,
+                    "checks": [
+                        {"bound": c.bound, "limit": c.limit, "satisfied": c.satisfied}
+                        for c in fired.checks
+                    ],
+                    "summary": fired.describe(),
+                },
+                "nvd_data_as_of": as_of,
+                "cvss_v3_score": cve.cvss_v3_score,
+                "cvss_v3_vector": cve.cvss_v3_vector,
+                "cve_published": cve.published.isoformat() if cve.published else None,
+            }
+        )
+        evidence.append(
+            {
+                "kind": KIND_OBSERVATION,
+                "url": str(self.raw_telemetry.get("url", ""))[:500],
+                "captured_at": telemetry_time(self.raw_telemetry),
+            }
+        )
         for condition in gated.verdict.conditions:
             evidence.append({"kind": "unverified_platform_condition", "detail": condition})
         if indicators.exposure_confirmed:
@@ -925,16 +1002,42 @@ class AgentLoop:
 # ----------------------------------------------------------------------------- module helpers
 
 
+def _nvd_data_as_of(engine: Engine, vendor: str, product: str) -> str | None:
+    """When this product's NVD data was last loaded (``nvd_sync_state``), as an ISO string."""
+    with Session(engine) as session:
+        state = sync_state(session, normalize_token(vendor), normalize_token(product))
+        return state.synced_at.isoformat() if state is not None else None
+
+
+def telemetry_time(telemetry: dict[str, Any]) -> str | None:
+    value = telemetry.get("captured_at")
+    return str(value) if value else None
+
+
 def review_card(
-    finding: Finding, *, cve_score: float | None = None, below_threshold: bool = False
+    finding: Finding, *, cve_score: float | None = None, below_threshold: bool | None = None
 ) -> dict[str, Any]:
-    """The ``review_card`` payload (SPEC section 3.3)."""
+    """The ``review_card`` payload (SPEC section 3.3).
+
+    Everything beyond the table columns (CVSS, matched rule, NVD timestamp) is read back from the
+    finding's stored evidence, so a card re-sent after a decision is identical to the first one.
+    """
+    details = card_details(finding)
+    if below_threshold is None:
+        below_threshold = not reaches_threshold(finding.confidence)
     return {
         "finding_id": finding.id,
         "title": finding.title,
         "severity": finding.severity,
         "cve_id": finding.cve_id,
-        "cvss_v3_score": cve_score,
+        "cvss_v3_score": cve_score if cve_score is not None else details["cvss_v3_score"],
+        "cvss_v3_vector": details["cvss_v3_vector"],
+        "matched_rule": details["matched_rule"],
+        "nvd_data_as_of": details["nvd_data_as_of"],
+        "cve_published": details["cve_published"],
+        "target_url": details["target_url"],
+        "reviewed_at": finding.reviewed_at.isoformat() if finding.reviewed_at else None,
+        "reviewer_note": finding.reviewer_note,
         "confidence": finding.confidence,
         "confidence_breakdown": finding.confidence_breakdown,
         "evidence": finding.evidence,

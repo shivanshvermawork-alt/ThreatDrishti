@@ -112,7 +112,7 @@ class TestCors:
 
     @pytest.mark.parametrize(
         "origin",
-        [EXTENSION_ORIGIN, "http://localhost:8000", "http://127.0.0.1:5173", "http://localhost"],
+        [EXTENSION_ORIGIN],
     )
     def test_allowed_origins(self, client: TestClient, origin: str) -> None:
         response = self._preflight(client, origin)
@@ -128,6 +128,10 @@ class TestCors:
             "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
             "null",
             "https://localhost:8000",
+            # Phase 5: web pages never get CORS, not even from localhost
+            "http://localhost:8000",
+            "http://127.0.0.1:5173",
+            "http://localhost",
         ],
     )
     def test_other_origins_get_no_cors_grant(self, client: TestClient, origin: str) -> None:

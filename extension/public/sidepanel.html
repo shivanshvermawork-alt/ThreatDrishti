@@ -3,99 +3,182 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <title>ThreatDrishtiAI</title>
     <link rel="stylesheet" href="sidepanel.css" />
   </head>
   <body>
-    <header class="app-header">
-      <div class="brand">
-        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M3 16c3.2-5.6 7.6-8.4 13-8.4S25.800 10.400 29 16c-3.200 5.600-7.600 8.400-13 8.400S6.200 21.600 3 16Z"
+    <div class="app">
+      <header class="app-header">
+        <div class="brand-row">
+          <div class="brand">
+            <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+              <path
+                d="M3 16c3.2-5.6 7.6-8.4 13-8.4S25.8 10.4 29 16c-3.2 5.6-7.6 8.4-13 8.4S6.2 21.6 3 16Z"
                 fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-          <circle cx="16" cy="16" r="4.2" fill="currentColor" />
-        </svg>
-        <div class="brand-text">
-          <h1>ThreatDrishti<span class="accent">AI</span></h1>
-          <p>Passive recon &middot; human approved</p>
+              <circle cx="16" cy="16" r="4.2" fill="currentColor" />
+            </svg>
+            <div class="brand-text">
+              <h1>ThreatDrishti<span class="accent">AI</span></h1>
+              <p>Passive recon &middot; human approved</p>
+            </div>
+          </div>
+          <div class="header-actions">
+            <div id="status" class="status" data-state="connecting" role="status" aria-live="polite">
+              <span class="dot" aria-hidden="true"></span>
+              <span id="status-label">Connecting</span>
+            </div>
+            <button id="theme" class="icon-btn" type="button" title="Switch theme" aria-label="Switch theme">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
         </div>
-      </div>
-      <div id="status" class="status" data-state="connecting" role="status" aria-live="polite">
-        <span class="dot" aria-hidden="true"></span>
-        <span id="status-label">Connecting</span>
-      </div>
-    </header>
 
-    <main>
-      <section class="card" aria-labelledby="session-title">
-        <div class="card-head">
-          <h2 id="session-title">Session</h2>
-          <button id="reconnect" class="btn btn-ghost" type="button">Reconnect</button>
-        </div>
-        <p id="status-detail" class="muted small">Starting up&hellip;</p>
-        <dl class="kv" id="session-info">
-          <div><dt>Project</dt><dd id="info-project">&mdash;</dd></div>
-          <div><dt>Session</dt><dd id="info-session" class="mono">&mdash;</dd></div>
-          <div><dt>Server</dt><dd id="info-server">&mdash;</dd></div>
-          <div><dt>Protocol</dt><dd id="info-protocol">&mdash;</dd></div>
+        <dl class="meta-row">
+          <div class="meta"><dt>Target</dt><dd id="meta-target" title="">&mdash;</dd></div>
+          <div class="meta"><dt>Rounds</dt><dd id="meta-rounds"><span id="rounds-used">0</span>/<span id="rounds-max">5</span></dd></div>
+          <div class="meta"><dt>Project</dt><dd id="meta-project">&mdash;</dd></div>
         </dl>
-        <div class="tools">
-          <h3>Read-only tool whitelist</h3>
-          <ul id="tool-list" class="chips" aria-label="Whitelisted tools">
-            <li class="chip chip-empty">available after handshake</li>
-          </ul>
-        </div>
-      </section>
 
-      <section class="card" aria-labelledby="queue-title">
-        <div class="card-head">
-          <h2 id="queue-title">Review queue</h2>
-          <span id="queue-count" class="badge" title="Findings awaiting your decision">0</span>
-        </div>
-        <div id="review-list" class="review-list">
-          <div class="empty">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 4.600 3.200 8.700 8 10 4.800-1.300 8-5.400 8-10V6l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m8.500 12 2.500 2.500 4.500-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <p><strong>Nothing to review</strong></p>
-            <p class="muted small">Findings from the agent will appear here. Nothing is reported until you approve it.</p>
+        <ul class="pills" aria-label="Safety guarantees">
+          <li class="pill">Read-only</li>
+          <li class="pill">Scope-enforced</li>
+          <li class="pill">Human-in-the-loop</li>
+        </ul>
+      </header>
+
+      <div id="halt-banner" class="halt-banner" role="alert" hidden>
+        <strong>HALTED</strong>
+        <span id="halt-detail">Capture and the connection are stopped.</span>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button class="tab" role="tab" type="button" data-tab="live" aria-selected="true">Live</button>
+        <button class="tab" role="tab" type="button" data-tab="review" aria-selected="false">
+          Review <span id="review-badge" class="badge" hidden>0</span>
+        </button>
+        <button class="tab" role="tab" type="button" data-tab="scope" aria-selected="false">Scope</button>
+        <button class="tab" role="tab" type="button" data-tab="settings" aria-selected="false">Settings</button>
+      </nav>
+
+      <main class="views">
+        <!-- LIVE -->
+        <section id="view-live" class="view" data-view="live">
+          <div class="card meter-card" aria-labelledby="meter-title">
+            <div class="card-head">
+              <h2 id="meter-title">Confidence</h2>
+              <span id="run-state" class="chip">idle</span>
+            </div>
+            <div class="meter" id="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Confidence of the current findings, computed from evidence">
+              <div class="meter-track">
+                <div id="meter-fill" class="meter-fill"></div>
+                <div id="meter-threshold" class="meter-threshold" title="Stop threshold"></div>
+              </div>
+              <div class="meter-readout"><span id="meter-value">&mdash;</span><span class="muted small" id="meter-note">waiting for the agent</span></div>
+            </div>
+            <ol id="meter-steps" class="steps" aria-label="Confidence per round"></ol>
           </div>
-        </div>
-      </section>
 
-      <section class="card log-card" aria-labelledby="log-title">
-        <div class="card-head">
-          <h2 id="log-title">Live log</h2>
-          <div class="log-controls">
-            <label class="check"><input id="hide-heartbeats" type="checkbox" /> hide heartbeats</label>
-            <button id="clear-log" class="btn btn-ghost" type="button">Clear</button>
+          <div class="card log-card" aria-labelledby="stream-title">
+            <div class="card-head">
+              <h2 id="stream-title">Live stream</h2>
+              <div class="head-actions">
+                <label class="check"><input id="hide-system" type="checkbox" /> hide system</label>
+                <button id="clear-stream" class="btn btn-ghost" type="button">Clear</button>
+              </div>
+            </div>
+            <ol id="stream" class="stream" role="log" aria-live="off" aria-label="Agent stream"></ol>
+            <div id="stream-empty" class="empty">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 12 2-6h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <p><strong>Waiting for a page</strong></p>
+              <p class="muted small">Browse a site that is in your scope. The agent's thoughts and tool calls appear here as they happen.</p>
+            </div>
           </div>
-        </div>
-        <ol id="log" class="log" role="log" aria-live="off" aria-label="Protocol message log"></ol>
-      </section>
-    </main>
+        </section>
 
-    <footer class="app-footer">
-      <span class="pill">Read-only</span>
-      <span class="pill">Scope-enforced</span>
-      <span class="pill">Human-in-the-loop</span>
-    </footer>
+        <!-- REVIEW -->
+        <section id="view-review" class="view" data-view="review" hidden>
+          <div class="toolbar">
+            <div class="seg" role="group" aria-label="Filter by status">
+              <button class="seg-btn" type="button" data-filter="pending" aria-pressed="true">Pending <span id="count-pending">0</span></button>
+              <button class="seg-btn" type="button" data-filter="approved" aria-pressed="false">Approved <span id="count-approved">0</span></button>
+              <button class="seg-btn" type="button" data-filter="rejected" aria-pressed="false">Rejected <span id="count-rejected">0</span></button>
+              <button class="seg-btn" type="button" data-filter="all" aria-pressed="false">All</button>
+            </div>
+            <div class="export" role="group" aria-label="Export approved findings">
+              <span class="muted small">Export approved</span>
+              <button id="export-md" class="btn btn-ghost" type="button">Markdown</button>
+              <button id="export-json" class="btn btn-ghost" type="button">JSON</button>
+            </div>
+          </div>
+          <p id="review-note" class="muted small"></p>
+          <div id="review-groups" class="groups"></div>
+        </section>
 
-    <!-- Review card layout, cloned by the Reviewer UI in a later phase. -->
-    <template id="review-card-template">
-      <article class="review-card" data-severity="unknown">
-        <header>
-          <span class="sev"></span>
-          <h3 class="title"></h3>
-          <span class="conf" title="Confidence is computed from evidence, not from the model"></span>
-        </header>
-        <p class="summary"></p>
-        <ul class="evidence"></ul>
-        <footer>
-          <button class="btn btn-reject" type="button">Reject</button>
-          <button class="btn btn-approve" type="button">Approve</button>
-        </footer>
-      </article>
-    </template>
+        <!-- SCOPE -->
+        <section id="view-scope" class="view" data-view="scope" hidden>
+          <div class="card">
+            <div class="card-head"><h2>Scope</h2><span id="scope-sync" class="chip">not synced</span></div>
+            <p class="muted small">The extension captures and sends telemetry for these domains only. <code>example.com</code> covers the domain and its subdomains; <code>*.example.com</code> covers subdomains only. The backend re-checks every rule and is the final authority.</p>
+            <form id="scope-form" class="inline-form" autocomplete="off" novalidate>
+              <label class="sr-only" for="scope-input">Domain to add</label>
+              <input id="scope-input" class="input" type="text" inputmode="url" placeholder="example.com or *.staging.example.com" spellcheck="false" />
+              <button class="btn btn-primary" type="submit">Add</button>
+            </form>
+            <p id="scope-error" class="form-error" role="alert" hidden></p>
+            <ul id="scope-list" class="rule-list"></ul>
+            <div id="scope-empty" class="empty compact">
+              <p><strong>Nothing is in scope</strong></p>
+              <p class="muted small">Until you add a domain, nothing is captured and the backend rejects all telemetry.</p>
+            </div>
+          </div>
+        </section>
 
+        <!-- SETTINGS -->
+        <section id="view-settings" class="view" data-view="settings" hidden>
+          <div class="card">
+            <div class="card-head"><h2>Connection</h2><button id="reconnect" class="btn btn-ghost" type="button">Reconnect</button></div>
+            <p id="status-detail" class="muted small">Starting up&hellip;</p>
+            <form id="settings-form" class="form" autocomplete="off">
+              <label class="field"><span>Backend URL</span>
+                <input id="set-backend" class="input" type="url" spellcheck="false" />
+              </label>
+              <label class="field"><span>Project id</span>
+                <input id="set-project" class="input" type="text" spellcheck="false" />
+              </label>
+              <label class="field"><span>Pairing token</span>
+                <input id="set-token" class="input" type="password" spellcheck="false" autocomplete="off" placeholder="contents of the .api_token file or API_TOKEN" />
+              </label>
+              <p class="muted small">The backend only accepts requests that carry this token. It is stored in this browser profile only.</p>
+              <button class="btn btn-primary" type="submit">Save and reconnect</button>
+              <p id="settings-msg" class="muted small" role="status"></p>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Session</h2></div>
+            <dl class="kv">
+              <div><dt>Session</dt><dd id="info-session" class="mono">&mdash;</dd></div>
+              <div><dt>Server</dt><dd id="info-server">&mdash;</dd></div>
+            </dl>
+            <h3 class="sub">Read-only tool whitelist</h3>
+            <ul id="tool-list" class="chips" aria-label="Whitelisted tools"><li class="chip chip-empty">available after handshake</li></ul>
+          </div>
+        </section>
+      </main>
+
+      <footer class="killbar">
+        <button id="kill" class="kill" type="button" aria-describedby="kill-hint">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.6a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span>KILL SWITCH</span>
+        </button>
+        <button id="rearm" class="btn btn-rearm" type="button" hidden>Re-arm</button>
+        <span id="kill-hint" class="kill-hint">Stops capture, closes the connection, clears live data.</span>
+      </footer>
+    </div>
+
+    <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
     <script src="sidepanel.js"></script>
   </body>
 </html>

@@ -26,6 +26,7 @@ select = [
 "backend/tests/test_benchmark.py" = ["E501"]
 # imports the `nvd` fixture from test_agent_loop and re-declares it as a test argument
 "backend/tests/test_fixed_in.py" = ["F811"]
+"backend/tests/test_risk.py" = ["F811", "E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]

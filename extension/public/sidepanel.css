@@ -412,3 +412,18 @@ details.more-info summary { cursor: pointer; color: var(--accent); font-weight: 
 .rbar-observed { font-family: var(--sans); }
 .rbar-text { margin-top: 6px; font-size: 11px; color: var(--muted); }
 .caveat { margin-top: 2px; font-size: 11px; color: var(--muted); }
+
+/* ------------------------------------------------------------------ KEV / EPSS risk */
+.risk-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.risk-badge {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 650; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+  cursor: help;
+}
+.risk-badge[data-tone="alert"] { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.epss-meter { width: 28px; height: 6px; border-radius: 3px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+.epss-meter span { display: block; height: 100%; background: currentColor; }
+.top-risks { border-color: var(--bad); display: grid; gap: 8px; }
+.top-risks h2 { color: var(--bad); }
+.sort { display: inline-flex; align-items: center; gap: 6px; }
+.select { width: auto; padding: 4px 8px; }

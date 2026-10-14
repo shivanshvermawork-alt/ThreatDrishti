@@ -21,6 +21,8 @@ from pathlib import Path
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
+from app.clients.epss_client import EpssClient, EpssError
+from app.clients.kev_client import KevClient, KevError
 from app.clients.nvd_client import NvdClient
 from app.config import Settings, get_settings
 from app.db import create_db_engine, init_db
@@ -29,6 +31,7 @@ from app.models import CpeMatch, Cve, NvdSyncState
 from app.nvd.products import DEFAULT_PRODUCTS, parse_product_token
 from app.nvd.snapshot import DEFAULT_SNAPSHOT_DIR
 from app.nvd.sync import ProductResult, load_snapshots, sync_products
+from app.risk.store import DEFAULT_RISK_DIR, load_risk_snapshots, sync_risk
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,6 +63,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     load = sub.add_parser("load-snapshot", help="load saved NVD JSON from disk (no network)")
     load.add_argument("--snapshot-dir", type=Path, default=DEFAULT_SNAPSHOT_DIR)
+
+    risk = sub.add_parser(
+        "sync-risk",
+        help="download CISA KEV and FIRST EPSS (scores for the CVEs in the local table)",
+    )
+    risk.add_argument(
+        "--save-snapshot", action="store_true", help="also save the raw data for offline use"
+    )
+    risk.add_argument("--snapshot-dir", type=Path, default=DEFAULT_RISK_DIR)
+
+    load_risk = sub.add_parser(
+        "load-risk-snapshot", help="load saved KEV/EPSS data from disk (no network)"
+    )
+    load_risk.add_argument("--snapshot-dir", type=Path, default=DEFAULT_RISK_DIR)
 
     sub.add_parser("status", help="show what the local mirror contains")
 
@@ -198,6 +215,34 @@ def _cmd_lookup(args: argparse.Namespace, engine: Engine) -> int:
     return 0
 
 
+def _print_risk(results: list) -> int:  # type: ignore[type-arg]
+    if not results:
+        print("nothing loaded: no snapshot files found (run sync-risk first)")
+        return 1
+    for r in results:
+        print(
+            f"{r.source}: {r.rows} rows ({r.skipped} skipped), as of {r.as_of or 'unknown'}, "
+            f"from {r.origin}"
+        )
+    return 0
+
+
+def _cmd_sync_risk(args: argparse.Namespace, engine: Engine) -> int:
+    kev, epss = KevClient(), EpssClient()
+    try:
+        results = sync_risk(
+            engine, kev, epss, snapshot_dir=args.snapshot_dir if args.save_snapshot else None
+        )
+    except (KevError, EpssError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print("Nothing was changed. Offline alternative: load-risk-snapshot.", file=sys.stderr)
+        return 1
+    finally:
+        kev.close()
+        epss.close()
+    return _print_risk(results)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
@@ -213,6 +258,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_sync(args, settings, engine)
         if args.command == "load-snapshot":
             return _cmd_load_snapshot(args, engine)
+        if args.command == "sync-risk":
+            return _cmd_sync_risk(args, engine)
+        if args.command == "load-risk-snapshot":
+            return _print_risk(load_risk_snapshots(engine, args.snapshot_dir))
         if args.command == "status":
             return _cmd_status(engine)
         return _cmd_lookup(args, engine)

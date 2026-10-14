@@ -41,3 +41,5 @@ backend/tests/.snapshot_cache/
 .test-build/
 evaluation/results/.work/
 evaluation/results/verify-*/
+data/risk_snapshot/*.json
+data/risk_snapshot/*.json.tmp

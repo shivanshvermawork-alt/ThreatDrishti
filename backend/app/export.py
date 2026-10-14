@@ -117,6 +117,11 @@ def build_advisory(finding: Finding) -> dict[str, Any]:
         "evidence": evidence,
         "matched_rule": details["matched_rule"],
         "fixed_in": details["fixed_in"],
+        "risk": {
+            **details["risk"],
+            "note": "KEV and EPSS are shown for context and ordering only; they did not decide "
+            "whether this CVE applies. Missing data means no data, not low risk.",
+        },
         "affected_ranges": details["range_bar"],
         "backport_caveat": DISTRO_CAVEAT,
         "nvd_data_as_of": details["nvd_data_as_of"],
@@ -219,6 +224,18 @@ def render_markdown(document: dict[str, Any]) -> str:
         lines += [
             f"- **Confidence:** {adv['confidence']:.2f} (computed from evidence, not by the model)",
             f"- **Matched rule:** {_md(rule.get('summary') or 'not recorded')}",
+            f"- **CISA KEV:** {_md(adv['risk']['kev']['text'])}"
+            + (
+                f" (ransomware use: {_md(adv['risk']['kev'].get('ransomware', 'unknown'))})"
+                if adv["risk"]["kev"]["status"] == "listed"
+                else ""
+            ),
+            f"- **EPSS:** {_md(adv['risk']['epss']['text'])}"
+            + (
+                f", as of {_md(adv['risk']['epss'].get('score_date') or 'unknown')}"
+                if adv["risk"]["epss"]["status"] == "scored"
+                else ""
+            ),
             f"- **Fix guidance:** {_md(adv['fixed_in']['text'])} "
             "(derived from the matched NVD range; never guessed)",
             "- **Affected range:** "

@@ -15,6 +15,7 @@ from app.models import Finding
 
 KIND_NVD_RULE = "nvd_rule"
 KIND_OBSERVATION = "observation"
+KIND_RISK = "risk"
 
 
 def evidence_item(evidence: list[Any], kind: str) -> dict[str, Any]:
@@ -28,6 +29,7 @@ def card_details(finding: Finding) -> dict[str, Any]:
     """Fields derived from the stored evidence: CVSS, matched rule, NVD timestamp, page URL."""
     rule = evidence_item(finding.evidence, KIND_NVD_RULE)
     observation = evidence_item(finding.evidence, KIND_OBSERVATION)
+    risk = evidence_item(finding.evidence, KIND_RISK)
     return {
         "cvss_v3_score": rule.get("cvss_v3_score"),
         "cvss_v3_vector": rule.get("cvss_v3_vector"),
@@ -37,6 +39,10 @@ def card_details(finding: Finding) -> dict[str, Any]:
         "range_bar": rule.get("range_bar"),
         "nvd_data_as_of": rule.get("nvd_data_as_of"),
         "cve_published": rule.get("cve_published"),
+        "risk": {
+            "kev": risk.get("kev") or {"status": "no_data", "text": "no KEV data loaded"},
+            "epss": risk.get("epss") or {"status": "no_data", "text": "no EPSS data"},
+        },
         "target_url": observation.get("url"),
         "observed_at": observation.get("captured_at"),
     }

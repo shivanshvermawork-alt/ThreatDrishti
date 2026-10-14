@@ -557,7 +557,8 @@ Forbidden capabilities. None of these may exist anywhere in the backend or exten
 All outbound HTTP goes through one wrapper, `backend/app/clients/egress.py`:
 
 - **Host allowlist**, exactly: `services.nvd.nist.gov`, `crt.sh`, `internetdb.shodan.io`,
-  `api.shodan.io`, `search.censys.io`. Any other host - an IP literal, a name taken from telemetry,
+  `api.shodan.io`, `search.censys.io`, `www.cisa.gov` (CISA KEV, Item 2) and `api.first.org` (FIRST EPSS,
+  Item 2). Any other host - an IP literal, a name taken from telemetry,
   a redirect target, a subdomain of an allowed host - raises `EgressBlockedError` before a socket
   opens. The check sits in the transport, so it also covers redirects and direct use of the
   underlying client.
@@ -911,3 +912,37 @@ lines). The bar data lists each matched range (lower/upper bound, inclusive flag
 when it can be computed numerically) and a text alternative; the panel draws a hatched affected zone with text labels for
 the bounds and the observed version, so it never relies on colour alone, and says "schematic, not to scale". If guidance
 cannot be built the finding says `unknown` and the verdict is untouched.
+
+### 13.2 Real-world risk ranking: CISA KEV and EPSS (Item 2)
+
+Two local tables, `kev` and `epss` (plus `risk_sync_state` with each source's own as-of date), loaded by
+`python -m app.nvd sync-risk [--save-snapshot]` or, offline, `python -m app.nvd load-risk-snapshot` from
+`data/risk_snapshot/` (git-ignored like the NVD snapshot). Sources, format checked against the live services:
+
+- **CISA KEV** - `https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json` (host `www.cisa.gov`):
+  `catalogVersion`, `dateReleased`, `vulnerabilities[]` with `cveID`, `vendorProject`, `product`, `vulnerabilityName`,
+  `dateAdded`, `dueDate`, `knownRansomwareCampaignUse`, `notes`. Replaced as a whole on every sync.
+- **FIRST EPSS** - `https://api.first.org/data/v1/epss?cve=A,B,C` (host `api.first.org`), batches of 50, only for the CVE ids in
+  the local NVD table; scores arrive as strings and are validated to lie in 0..1. (The official daily CSV would need
+  another host and gzip handling; the API was chosen to ask only for what is stored.)
+
+Exactly these two hosts were added to the egress allowlist (`test_egress.py`, `test_safety_contracts.py` list them).
+Clients: `clients/kev_client.py`, `clients/epss_client.py`, both through the egress guard.
+
+**Enrichment after the gate.** When a finding is created, `app/risk/lookup.py` adds a `risk` evidence item:
+`kev` = `listed` (date added, due date, ransomware flag) | `not_listed` ("not in the CISA KEV catalog as of <catalog date>") |
+`no_data` (catalog never loaded here); `epss` = `scored` (score, percentile, score date) | `no_data`. **Missing data is
+stated, never zero and never reassurance**: a CVE without an EPSS row is a `no_data` tombstone; absence from KEV is not
+"not exploited". The data is as of the sync, stored with the finding, and shown with its date.
+
+**Display order** (`risk_sort_key`, mirrored in `extension/src/sidepanel/risk.ts`, pinned by shared golden vectors in
+`extension/tests/golden/risk-order.json`): 1. KEV-listed first; 2. higher EPSS percentile; 3. higher CVSS v3 score; 4. CVE id.
+Cards without a value sort after cards with one at every level. Sort modes in the panel: risk (default), CVSS, newest.
+The order changes only how cards are arranged: a test proves the set of CVEs is identical with and without risk data, that
+breaking the risk lookup changes nothing but the badges, and that the matcher, lookup, gate, fix guidance and tools do not
+import `app.risk`.
+
+**Panel.** A "Top risks" strip (the few pending findings that have a real signal, in the order above), an "Actively exploited
+(CISA KEV)" badge with a warning icon and text, an EPSS indicator (mini meter plus text percentile), one-sentence tooltips
+(KEV lists flaws exploited in real attacks; EPSS is a probability estimate, not a verdict), and the sort control. The export
+carries `risk` (KEV and EPSS fields with dates) and a note that the data did not decide applicability.

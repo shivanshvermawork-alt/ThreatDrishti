@@ -75,7 +75,7 @@ What the system **cannot** do, and the test that fails if that changes:
 | It cannot ... | Because | Proved by |
 |---------------|---------|-----------|
 | run any tool beyond four read-only ones | the registry refuses anything else and freezes at start-up | `backend	ests	est_safety_contracts.py` |
-| send a packet to a target | only five fixed API hosts are reachable, through one guard; no sockets, subprocesses or scanners in `backend/app` | `test_safety_contracts.py`, `test_egress.py` |
+| send a packet to a target | only seven fixed API hosts are reachable, through one guard; no sockets, subprocesses or scanners in `backend/app` | `test_safety_contracts.py`, `test_egress.py` |
 | act on a host outside the scope | scope is checked on every telemetry message and every tool call, by the backend | `test_scope.py`, `test_phase5_flow.py` |
 | report a CVE the matcher does not support | findings are built from the database through the gate; model text is scrubbed | `test_agent_loop.py`, adversarial suite in `docs\RESULTS.md` |
 | let the model set confidence or approve a finding | confidence is computed; only a human `review_decision` changes a finding | `test_agent_basics.py`, `test_agent_ws.py` |
@@ -223,6 +223,17 @@ vd_snapshot\` exists, the **golden tests** in
 the command to create it. Candidate CVE ids live in `golden\expected_cves.json` ("TO BE VERIFIED
 against NVD"); mismatches show up as xfail with the differences. After a run with a snapshot,
 `backend	ests\golden\golden_report.md` holds the results table.
+
+### Risk context: CISA KEV and EPSS
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m app.nvd sync-risk --save-snapshot     # CISA KEV + EPSS for the CVEs in your local table
+..\.venv\Scripts\python.exe -m app.nvd load-risk-snapshot            # offline: from dataisk_snapshot```
+
+Cards then show an "Actively exploited (CISA KEV)" badge and an EPSS indicator, and are ordered KEV first, then EPSS,
+then CVSS. This only orders and explains findings that already passed the matcher; it never adds or removes one, and
+missing data is shown as "no data", never as "safe" (SPEC section 13.2).
 
 ## Phase 3: passive recon tools
 

@@ -4,6 +4,7 @@ import type { ReviewCardPayload } from "../shared/protocol";
 import { clear, h, timeOf, byId, type Child } from "./dom";
 import {
   SEVERITY_ORDER,
+  TOP_PER_GROUP,
   countByStatus,
   filterCards,
   formatCvss,
@@ -15,6 +16,7 @@ import {
   type StatusFilter,
 } from "./grouping";
 import { barGeometry } from "./rangebar";
+import { EPSS_EXPLAINER, KEV_EXPLAINER, comparatorFor, riskBadges, topRisks, type SortMode } from "./risk";
 import { cardList, type AppState, type StreamItem } from "./store";
 
 // ---------------------------------------------------------------------- header, meter, stream
@@ -166,6 +168,7 @@ export interface ReviewHandlers {
 }
 
 export interface ReviewUi {
+  sort: SortMode;
   filter: StatusFilter;
   expanded: Set<string>; // severities whose full list is shown
   canDecide: boolean; // connected and not halted
@@ -186,6 +189,53 @@ function barFill(percent: number): HTMLElement {
 }
 
 /** Version-vs-range bar: text labels and a hatched zone, so it never relies on colour alone. */
+/** KEV and EPSS badges: text and an icon carry the meaning, colour only reinforces it. */
+export function renderRiskBadges(card: ReviewCardPayload): HTMLElement {
+  const badges = riskBadges(card);
+  const kev = h("span", {
+    class: "risk-badge",
+    text: `${badges.kev.tone === "alert" ? "\u26A0 " : ""}${badges.kev.label}`,
+    title: `${card.risk_explainers?.kev ?? KEV_EXPLAINER} ${badges.kev.text}.`,
+    data: { tone: badges.kev.tone, kind: "kev" },
+  });
+  const epss = h(
+    "span",
+    {
+      class: "risk-badge",
+      title: `${card.risk_explainers?.epss ?? EPSS_EXPLAINER} ${badges.epss.text}.`,
+      data: { tone: badges.epss.tone, kind: "epss" },
+    },
+    badges.epss.percent === null ? null : h("span", { class: "epss-meter", attrs: { "aria-hidden": "true" } }, epssFill(badges.epss.percent)),
+    badges.epss.label,
+  );
+  return h("div", { class: "risk-row" }, kev, epss);
+}
+
+function epssFill(percent: number): HTMLElement {
+  const fill = h("span");
+  fill.style.width = `${percent}%`;
+  return fill;
+}
+
+/** "Top risks": the few pending findings that matter first, with a plain statement when there is no data. */
+export function renderTopRisks(state: AppState, ui: ReviewUi, handlers: ReviewHandlers): void {
+  const host = byId("top-risks");
+  clear(host);
+  const cards = cardList(state);
+  const top = topRisks(cards);
+  host.hidden = cards.filter((c) => c.status === "pending").length === 0;
+  if (host.hidden) return;
+  host.appendChild(h("h2", { text: "Top risks" }));
+  if (top.length === 0) {
+    host.appendChild(
+      h("p", { class: "muted small", text: "No CISA KEV or EPSS data is loaded for these findings, so they are ordered by CVSS. Load it with: python -m app.nvd sync-risk" }),
+    );
+    return;
+  }
+  host.appendChild(h("p", { class: "muted small", text: "Ordered by: in the CISA KEV catalog, then EPSS percentile, then CVSS. This is an order, not a verdict." }));
+  for (const card of top) host.appendChild(reviewCard(card, ui, state.busy.includes(card.finding_id), handlers));
+}
+
 export function renderRangeBar(card: ReviewCardPayload): HTMLElement | null {
   const bar = card.range_bar;
   const shapes = barGeometry(bar);
@@ -299,6 +349,7 @@ export function reviewCard(card: ReviewCardPayload, ui: ReviewUi, busy: boolean,
       h("span", { class: "cvss" }, h("small", { text: "CVSS" }), formatCvss(card.cvss_v3_score)),
     ),
     h("div", { class: "product", text: `${card.technology ?? "unknown"} ${card.version ?? ""}`.trim() }),
+    renderRiskBadges(card),
     facts,
     renderRangeBar(card),
     h(
@@ -326,7 +377,7 @@ function groupSection(group: SeverityGroup, ui: ReviewUi, state: AppState, handl
       h("span", { class: "sev-dot" }),
       h("h2", { text: group.severity }),
       h("span", { class: "chip", text: `${group.total}` }),
-      group.rest.length ? h("span", { class: "muted small", text: expanded ? "all shown" : `top ${group.top.length} by CVSS` }) : null,
+      group.rest.length ? h("span", { class: "muted small", text: expanded ? "all shown" : `top ${group.top.length} by ${ui.sort}` }) : null,
     ),
     list,
   );
@@ -364,6 +415,8 @@ export function renderReview(state: AppState, ui: ReviewUi, handlers: ReviewHand
   (byId("export-md") as HTMLButtonElement).disabled = counts.approved === 0;
   (byId("export-json") as HTMLButtonElement).disabled = counts.approved === 0;
 
+  renderTopRisks(state, ui, handlers);
+  (byId("sort-mode") as HTMLSelectElement).value = ui.sort;
   const host = byId("review-groups");
   clear(host);
   const visible = filterCards(all, ui.filter);
@@ -385,7 +438,7 @@ export function renderReview(state: AppState, ui: ReviewUi, handlers: ReviewHand
     host.appendChild(h("div", { class: "empty compact" }, h("p", { class: "muted", text: `No ${ui.filter === "all" ? "" : `${ui.filter} `}findings.` })));
     return;
   }
-  for (const group of groupBySeverity(visible)) host.appendChild(groupSection(group, ui, state, handlers));
+  for (const group of groupBySeverity(visible, TOP_PER_GROUP, comparatorFor(ui.sort))) host.appendChild(groupSection(group, ui, state, handlers));
 }
 
 // ---------------------------------------------------------------------- scope

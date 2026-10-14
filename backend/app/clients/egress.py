@@ -33,6 +33,8 @@ ALLOWED_HOSTS: frozenset[str] = frozenset(
         "internetdb.shodan.io",
         "api.shodan.io",
         "search.censys.io",
+        "www.cisa.gov",  # CISA KEV catalog (Item 2)
+        "api.first.org",  # FIRST EPSS scores (Item 2)
     }
 )
 
@@ -135,9 +137,13 @@ class EgressClient:
                     body.extend(chunk)
                     if len(body) > self._max_bytes:
                         raise EgressTooLargeError("response is larger than the size cap")
+                # iter_bytes() already decoded the body: do not apply the encoding headers a second time
+                headers = httpx.Headers(response.headers)
+                for stale in ("content-encoding", "content-length", "transfer-encoding"):
+                    headers.pop(stale, None)
                 return httpx.Response(
                     response.status_code,
-                    headers=response.headers,
+                    headers=headers,
                     content=bytes(body),
                     request=response.request,
                 )

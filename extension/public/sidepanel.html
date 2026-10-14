@@ -107,12 +107,20 @@
               <button class="seg-btn" type="button" data-filter="rejected" aria-pressed="false">Rejected <span id="count-rejected">0</span></button>
               <button class="seg-btn" type="button" data-filter="all" aria-pressed="false">All</button>
             </div>
+            <label class="sort"><span class="muted small">Sort by</span>
+              <select id="sort-mode" class="input select" aria-label="Sort findings by">
+                <option value="risk">Risk (KEV, EPSS, CVSS)</option>
+                <option value="cvss">CVSS</option>
+                <option value="newest">Newest</option>
+              </select>
+            </label>
             <div class="export" role="group" aria-label="Export approved findings">
               <span class="muted small">Export approved</span>
               <button id="export-md" class="btn btn-ghost" type="button">Markdown</button>
               <button id="export-json" class="btn btn-ghost" type="button">JSON</button>
             </div>
           </div>
+          <section id="top-risks" class="card top-risks" aria-label="Top risks" hidden></section>
           <p id="review-note" class="muted small"></p>
           <div id="review-groups" class="groups"></div>
         </section>

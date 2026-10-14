@@ -41,6 +41,7 @@ export function filterCards(
 export function groupBySeverity(
   cards: readonly ReviewCardPayload[],
   top: number = TOP_PER_GROUP,
+  comparator: (a: ReviewCardPayload, b: ReviewCardPayload) => number = compareCards,
 ): SeverityGroup[] {
   const buckets = new Map<Severity, ReviewCardPayload[]>();
   for (const card of cards) {
@@ -53,7 +54,7 @@ export function groupBySeverity(
   for (const severity of SEVERITY_ORDER) {
     const bucket = buckets.get(severity);
     if (!bucket || bucket.length === 0) continue;
-    const sorted = [...bucket].sort(compareCards);
+    const sorted = [...bucket].sort(comparator);
     groups.push({
       severity,
       total: sorted.length,

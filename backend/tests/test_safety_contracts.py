@@ -82,6 +82,8 @@ APPROVED_HTTP_CLIENT_MODULES = frozenset(
         "clients/crtsh_client.py",
         "clients/shodan_client.py",
         "clients/censys_client.py",
+        "clients/kev_client.py",  # CISA KEV (Item 2)
+        "clients/epss_client.py",  # FIRST EPSS (Item 2)
     }
 )  # fmt: skip
 
@@ -239,13 +241,15 @@ class TestSourceScan:
         report = "\n".join(f"  {path}: {v}" for path, found in violations.items() for v in found)
         assert not violations, f"safety contract violated:\n{report}"
 
-    def test_approved_http_client_list_is_exactly_the_documented_five(self) -> None:
+    def test_approved_http_client_list_is_exactly_the_documented_seven(self) -> None:
         assert {
             "clients/egress.py",
             "clients/nvd_client.py",
             "clients/crtsh_client.py",
             "clients/shodan_client.py",
             "clients/censys_client.py",
+            "clients/kev_client.py",
+            "clients/epss_client.py",
         } == APPROVED_HTTP_CLIENT_MODULES
 
     def test_every_approved_client_exists_and_nothing_else_is_an_http_module(self) -> None:

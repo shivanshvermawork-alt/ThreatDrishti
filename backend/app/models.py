@@ -156,3 +156,47 @@ class NvdSyncState(SQLModel, table=True):
     source: str = Field(default="api", max_length=16)  # "api" | "snapshot"
     cve_count: int = Field(default=0)
     match_count: int = Field(default=0)
+
+
+# --------------------------------------------------------------------------- risk context (Item 2)
+#
+# CISA KEV and FIRST EPSS, loaded by `python -m app.nvd sync-risk`. They are read ONLY after the
+# gate to explain and order findings; no verdict, filter or tool reads them (a test enforces it).
+
+
+class Kev(SQLModel, table=True):
+    """One entry of the CISA Known Exploited Vulnerabilities catalog."""
+
+    __tablename__ = "kev"
+
+    cve_id: str = Field(primary_key=True, max_length=32)
+    vendor: str = Field(default="", max_length=200)
+    product: str = Field(default="", max_length=200)
+    name: str = Field(default="", max_length=500)
+    date_added: str | None = Field(default=None, max_length=16)
+    due_date: str | None = Field(default=None, max_length=16)
+    known_ransomware_use: str = Field(default="Unknown", max_length=16)
+    notes: str = Field(default="")
+
+
+class Epss(SQLModel, table=True):
+    """The EPSS probability estimate for one CVE on one day."""
+
+    __tablename__ = "epss"
+
+    cve_id: str = Field(primary_key=True, max_length=32)
+    score: float
+    percentile: float
+    score_date: str = Field(default="", max_length=16)
+
+
+class RiskSyncState(SQLModel, table=True):
+    """When each risk source was loaded and the date its own data is as of."""
+
+    __tablename__ = "risk_sync_state"
+
+    source: str = Field(primary_key=True, max_length=8)  # "kev" | "epss"
+    synced_at: datetime = Field(default_factory=utcnow)
+    as_of: str | None = Field(default=None, max_length=32)  # catalog release / score date
+    row_count: int = Field(default=0)
+    origin: str = Field(default="api", max_length=16)  # "api" | "snapshot"

@@ -132,6 +132,25 @@ export interface ReviewCardPayload {
   fixed_in?: { status: "fixed_in" | "no_fix_stated" | "unknown"; version: string | null; text: string };
   range_bar?: import("../sidepanel/rangebar").RangeBarData | null;
   distro_caveat?: string;
+  risk?: {
+    kev: {
+      status: "listed" | "not_listed" | "no_data";
+      text: string;
+      date_added?: string | null;
+      due_date?: string | null;
+      ransomware?: string;
+      catalog_as_of?: string | null;
+    };
+    epss: {
+      status: "scored" | "no_data";
+      text: string;
+      score?: number;
+      percentile?: number;
+      score_date?: string | null;
+    };
+  };
+  risk_explainers?: { kev: string; epss: string };
+  created_at?: string | null;
   reviewed_at?: string | null;
   reviewer_note?: string | null;
 }

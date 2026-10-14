@@ -43,7 +43,7 @@ let backendCidrs: string[] = [];
 let hideSystem = false;
 let renderQueued = false;
 
-const reviewUi: ReviewUi = { filter: "pending", expanded: new Set(), canDecide: false };
+const reviewUi: ReviewUi = { sort: "risk", filter: "pending", expanded: new Set(), canDecide: false };
 const scopeView: ScopeView = { rules: [], granted: {}, syncedAt: null, syncError: null };
 
 // ---------------------------------------------------------------------- state and rendering
@@ -406,6 +406,10 @@ function wireControls(): void {
       render();
     });
   }
+  byId("sort-mode").addEventListener("change", (event) => {
+    reviewUi.sort = (event.target as HTMLSelectElement).value as ReviewUi["sort"];
+    render();
+  });
   byId("kill").addEventListener("click", () => void onKill());
   byId("rearm").addEventListener("click", () => void onRearm());
   byId("theme").addEventListener("click", () => void cycleTheme());

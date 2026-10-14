@@ -35,7 +35,7 @@ import anyio
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from app.agent.cards import KIND_NVD_RULE, KIND_OBSERVATION, card_details
+from app.agent.cards import KIND_NVD_RULE, KIND_OBSERVATION, KIND_RISK, card_details
 from app.agent.confidence import (
     STOP_THRESHOLD,
     Indicators,
@@ -72,6 +72,7 @@ from app.grounding.gate import (
 from app.grounding.nvd_lookup import sync_state
 from app.models import FINDING_PENDING, Finding, new_id
 from app.recon.fixtures import DEFAULT_FIXTURES_DIR
+from app.risk.lookup import EPSS_EXPLAINER, KEV_EXPLAINER, no_data, risk_for
 from app.schemas import MessageType
 from app.scope import OutOfScopeError, ScopeValidator
 from app.security import sanitize_telemetry
@@ -892,6 +893,14 @@ class AgentLoop:
             finding = await self._create_finding(gated, tech, indicators, explanations, allowed)
             result.findings.append(finding)
 
+    async def _risk(self, cve_id: str) -> dict[str, Any]:
+        """KEV/EPSS context for a finding that already passed the gate. Display only."""
+        try:
+            return await run_db(risk_for, self.engine, cve_id)
+        except Exception:  # noqa: BLE001 - risk data is optional; the finding stands without it
+            logger.warning("risk lookup failed", exc_info=True)
+            return explain_risk_unavailable()
+
     async def _create_finding(
         self,
         gated: Any,
@@ -956,6 +965,7 @@ class AgentLoop:
                 "captured_at": telemetry_time(self.raw_telemetry),
             }
         )
+        evidence.append({"kind": KIND_RISK, **await self._risk(cve.id)})
         for condition in gated.verdict.conditions:
             evidence.append({"kind": "unverified_platform_condition", "detail": condition})
         if indicators.exposure_confirmed:
@@ -1002,6 +1012,10 @@ class AgentLoop:
 
 
 # ----------------------------------------------------------------------------- module helpers
+
+
+def explain_risk_unavailable() -> dict[str, Any]:
+    return no_data()
 
 
 def explain_fix(fired: Any, observed: str) -> dict[str, Any]:
@@ -1071,6 +1085,9 @@ def review_card(
         "fixed_in": details["fixed_in"],
         "range_bar": details["range_bar"],
         "distro_caveat": DISTRO_CAVEAT,
+        "risk": details["risk"],
+        "risk_explainers": {"kev": KEV_EXPLAINER, "epss": EPSS_EXPLAINER},
+        "created_at": finding.created_at.isoformat() if finding.created_at else None,
         "reviewed_at": finding.reviewed_at.isoformat() if finding.reviewed_at else None,
         "reviewer_note": finding.reviewer_note,
         "confidence": finding.confidence,

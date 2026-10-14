@@ -36,6 +36,8 @@ def test_allowlist_is_exactly_the_documented_hosts() -> None:
         "internetdb.shodan.io",
         "api.shodan.io",
         "search.censys.io",
+        "www.cisa.gov",
+        "api.first.org",
     } == ALLOWED_HOSTS
 
 
@@ -189,3 +191,22 @@ class TestSocketsAreBlockedInTests:
         client = socket.create_connection(server.getsockname(), timeout=2)
         client.close()
         server.close()
+
+
+def test_gzip_encoded_bodies_are_decoded_exactly_once() -> None:
+    """Regression: the rebuilt response used to keep Content-Encoding and decode the body twice."""
+    import gzip
+
+    payload = gzip.compress(b'{"ok": true}')
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=payload,
+            headers={"content-encoding": "gzip", "content-type": "application/json"},
+        )
+
+    client = EgressClient(transport=httpx.MockTransport(handler))
+    response = client.get("https://www.cisa.gov/x.json")
+    assert response.json() == {"ok": True}
+    assert "content-encoding" not in response.headers

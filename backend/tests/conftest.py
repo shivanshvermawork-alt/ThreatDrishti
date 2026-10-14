@@ -29,6 +29,7 @@ def make_settings(tmp_path: Path, **overrides: object) -> Settings:
         "jwt_secret": TEST_JWT_SECRET,
         "database_url": f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
         "llm_provider": "mock",
+        "agent_enabled": False,
         "gemini_api_key": "",
         "nvd_api_key": "",
         "session_ttl_seconds": 600,

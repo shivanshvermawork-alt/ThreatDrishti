@@ -67,6 +67,8 @@ class ErrorCode(StrEnum):
     IDLE_TIMEOUT = "idle_timeout"
     TOKEN_EXPIRED = "token_expired"  # noqa: S105 - an error code, not a credential
     NOT_IMPLEMENTED = "not_implemented"
+    UNKNOWN_FINDING = "unknown_finding"
+    ALREADY_REVIEWED = "already_reviewed"
     INTERNAL_ERROR = "internal_error"
 
 

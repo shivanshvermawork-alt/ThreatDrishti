@@ -1,6 +1,6 @@
 # ThreatDrishtiAI - Specification
 
-Status: **v0.2 (Phase 2: NVD mirror, matcher, nvd_cve_search)**. Code in Phases 1-5 conforms to this document; if code and spec disagree,
+Status: **v0.3 (Phase 4: ReAct agent, gate, review cards)**. Code in Phases 1-5 conforms to this document; if code and spec disagree,
 fix one of them in the same change. `backend/tests/test_safety_contracts.py` already checks parts of
 this file against the code (the tool whitelist, for example).
 
@@ -25,6 +25,7 @@ Contents
 7. [Planned benchmark](#7-planned-benchmark)
 8. [Safety contract](#8-safety-contract)
 9. [Appendix: scope semantics, authentication, limitations](#9-appendix)
+10. [Agent design (Phase 4)](#10-agent-design-phase-4)
 
 ---
 
@@ -38,11 +39,13 @@ already fetches - response headers via `webRequest`, script `src` URLs and a few
 project's scope, strips cookies and authorization values, and streams `telemetry` messages. It never
 initiates a request of its own; if the user does not load a page, the Watcher sees nothing.
 
-**Reasoner (backend).** A bounded ReAct loop (Phase 3): *Thought -> Action -> Observation*. The LLM
-may only choose among the four whitelisted tools (section 2); every call is validated against the
-tool's input schema and the project scope before it runs. The loop stops when evidence-based
-confidence reaches 0.80 for every open hypothesis, or after 5 rounds (section 6). The Reasoner
-produces *explanations*; it does not decide whether a CVE applies (section 5).
+**Reasoner (backend).** A bounded ReAct loop (Phase 4, section 10): *Thought -> Action ->
+Observation*. The LLM may only choose among the four whitelisted tools (section 2); every call is
+validated against the tool's input schema and the project scope before it runs, and against an
+argument policy that stops the model from inventing evidence (section 10.2). The loop stops when
+every open hypothesis is resolved (all observed versions checked against NVD) or after 5 rounds
+(section 6). A final model call writes explanation text only. The Reasoner produces *explanations*;
+it does not decide whether a CVE applies (section 5).
 
 **Reviewer (human + extension UI).** Every candidate finding is rendered as a review card. Nothing
 becomes `approved` without an explicit `review_decision` from the human. Rejections are kept and
@@ -206,11 +209,11 @@ Limits: 256 KiB per frame; idle connections are closed after 90 s (clients send 
 | `hello_ack` | S -> C | `{ server_version, protocol_version, session_id, project_id, heartbeat_interval_s, idle_timeout_s, server_time, tools: [str] }` |
 | `telemetry` | C -> S | `{ url: str, status_code?: int, headers?: {str:str}, script_urls?: [str], dom_markers?: [str], cookie_names?: [str], remote_ip?: str, captured_at?: datetime }` (`cookie_names` are names only; `remote_ip` is the server IP the browser connected to, e.g. from `chrome.webRequest`) |
 | `telemetry_ack` | S -> C | `{ ref_seq: int, audit_id: int }` - telemetry was in scope and written to the audit log. |
-| `agent_thought` | S -> C | `{ round: int, text: str }` (Phase 3) |
-| `tool_call` | S -> C | `{ call_id: str, round: int, tool: str, arguments: object }` (Phase 3) |
-| `tool_result` | S -> C | `{ call_id: str, tool: str, status: str, result: object }` (Phase 3) |
-| `review_card` | S -> C | `{ finding_id, title, severity, cve_id?, confidence, confidence_breakdown, evidence: [...], status }` (Phase 3/4) |
-| `review_decision` | C -> S | `{ finding_id: str, decision: "approve"\|"reject", note?: str }` (Phase 4; answered with `error: not_implemented` in Phase 1) |
+| `agent_thought` | S -> C | `{ round: int, text: str }`. CVE ids that did not come from a tool result are scrubbed from `text`. Text starting with `[system]` is the loop talking (refusals, the closing summary), not the model. |
+| `tool_call` | S -> C | `{ call_id: str, round: int, tool: str, arguments: object }`: what the model asked for. Always followed by a `tool_result` with the same `call_id`. |
+| `tool_result` | S -> C | `{ call_id: str, tool: str, status: "ok"\|"error"\|"refused", result: object, duplicate?: bool }`. `refused` means the call never ran (unknown tool, out of scope, bad arguments, unobserved product, call caps). Large results are truncated for the stream. |
+| `review_card` | S -> C | `{ finding_id, title, severity, cve_id, cvss_v3_score?, confidence, confidence_breakdown, evidence: [...], description, technology, version, below_threshold, status }`. Sent once per finding, and again (with the new `status`) after a decision. |
+| `review_decision` | C -> S | `{ finding_id: str, decision: "approve"\|"reject", note?: str }`. Updates the finding, writes an audit row (actor `human`), answers with the updated `review_card`. Takes no action on any target. |
 | `error` | S -> C | `{ code: str, message: str, ref_seq?: int, details?: [...] }` |
 | `heartbeat` | both | C -> S: `{}`. S -> C reply: `{ server_time }`. |
 
@@ -221,7 +224,9 @@ Limits: 256 KiB per frame; idle connections are closed after 90 s (clients send 
 
 `invalid_json`, `invalid_envelope`, `invalid_payload`, `session_mismatch`, `bad_sequence`,
 `hello_required`, `duplicate_hello`, `unsupported_protocol`, `invalid_direction`, `out_of_scope`,
-`message_too_large`, `idle_timeout`, `token_expired`, `not_implemented`, `internal_error`.
+`message_too_large`, `idle_timeout`, `token_expired`, `not_implemented`, `unknown_finding` (no such
+finding in this project), `already_reviewed` (only `pending` findings can be decided),
+`internal_error`.
 
 A protocol error never echoes the offending input back, only the field location and the reason.
 After an error the connection stays open unless the code implies a close (`token_expired`,
@@ -327,10 +332,13 @@ Procedure, all in deterministic Python:
      pre-release suffix order). If either side cannot be parsed, the entry is **not** a match; the
      result is recorded as `uncomparable` in the audit log and never promoted to a finding.
 4. CVEs with `vulnStatus = Rejected` are excluded.
-5. **Anything the model proposes on its own is discarded.** If the LLM text mentions a CVE id that is
-   not in the matcher's output, it is removed from the finding, and an audit-log entry
-   `hallucinated_cve_dropped` is written. `Finding.cve_id` is only assigned from matcher output and
-   must reference an existing row of the local NVD table.
+5. **Anything the model proposes on its own is discarded.** Every CVE id that appears anywhere (the
+   model's text, the inspected page, a third-party "vulnerability hint", even tool output) is a
+   *candidate* and goes through the gate (`grounding/gate.py`): it must exist in the local `cve`
+   table and pass the matcher for a product and version that code observed. Candidates that fail
+   are dropped and an audit row `rejected_candidate` is written (`detail`: `cve_id`, `origin` =
+   `llm_text` \| `telemetry` \| `provider_hint` \| `nvd_tool`, `reason`); the id is also scrubbed from
+   any text shown to the human. `Finding.cve_id` is only assigned from gated matcher output.
 6. Severity and score shown on a card are copied from the NVD record.
 
 ### 5.7 Matcher details (Phase 2)
@@ -396,29 +404,39 @@ approves every card.
 
 ## 6. Confidence and stopping
 
-Confidence is **computed from evidence by code**. The LLM's own score is ignored (and not even
-requested).
+Confidence is **computed from evidence by code** (`backend/app/agent/confidence.py`). The LLM's own
+score is never requested and never read (a `confidence` key in a model reply is ignored).
 
-Four boolean indicators per finding:
+Five boolean indicators per finding (weights chosen in Phase 4; they sum to exactly 1.00):
 
 | Indicator | Meaning | Weight |
 |-----------|---------|--------|
-| `product_identified` | The technology was identified from at least one observed signal. | 0.20 |
-| `version_observed` | A concrete version string was observed (header, script URL, DOM marker, exposure data). | 0.25 |
-| `cpe_range_match` | Exact vendor/product CPE equality **and** the version passed the range rule (section 5). | 0.35 |
-| `exposure_confirmed` | Shodan/Censys independently reports the same product (and version, if known) on an in-scope host. | 0.20 |
+| `product_identified` | A rule recognised the technology in observed telemetry. | 0.15 |
+| `version_observed` | A concrete version string was observed (header, script URL, DOM marker, or third-party exposure data when the page shows none). | 0.25 |
+| `cpe_range_match` | The CVE passed the rule-based range match for the observed product and version (the gate, section 5). | 0.40 |
+| `exposure_confirmed` | A third-party index (Shodan InternetDB / Shodan / Censys) lists the same product, with the same version when it reports one. | 0.15 |
+| `second_source` | Two different kinds of telemetry evidence (header, script, DOM marker, cookie) carry the same version. | 0.05 |
 
-`confidence = sum(weight * indicator)`, range 0.00-1.00. A CVE finding that is identified, versioned
-and range-matched scores **0.80**; independent exposure confirmation takes it to 1.00. A candidate
-without `cpe_range_match` can never be a CVE finding, whatever its score.
+`confidence = sum(weight * indicator)`, range 0.00-1.00, in whole percent so sums are exact. A CVE
+finding that is identified, versioned and range-matched scores **0.80** (exactly the stop
+threshold); exposure confirmation and a second source take it to 1.00. A candidate without
+`cpe_range_match` can never be a CVE finding, whatever its score (it tops out at 0.60). Properties
+pinned by tests: switching an indicator on never lowers confidence; weights sum to 1.
 
-Stopping rule for the Reasoner:
+Stopping rule for the Reasoner (enforced by the loop, never requested of the model):
 
-- **Stop threshold: 0.80.** The loop ends when every open finding is at or above 0.80, or no open
-  hypotheses remain.
+- **Hypotheses.** A technology with CPE candidates is a hypothesis. It is *resolved* once every
+  observed `(vendor, product, version)` for it was asked of NVD, or - when no version was observed -
+  once the only tool that could supply one (`exposure_lookup`) was tried or is impossible (no
+  `remote_ip`). A hypothesis with no version is never matched against NVD (`needs_version`).
+- **Stop threshold: 0.80.** The loop ends as soon as the fingerprint is done and no hypothesis is
+  open ("converged"): every CVE it found is then a gated, range-matched finding at >= 0.80.
 - **Max 5 rounds.** One round = one LLM reasoning step plus the tool calls it requested (at most 4
-  per round, 20 per session). Hitting the cap ends the session with the current findings, clearly
-  marked below threshold. These limits are enforced by the loop, not requested of the model.
+  per round, 20 per session; extras are refused and logged). Hitting the cap ends the session with
+  the current findings and lists the unresolved hypotheses. If the model has nothing left to
+  request, the loop ends too (`model_done`) and says what is still open.
+- A closing model call (not a round, no tools) writes explanation text; if it fails, templates
+  from verified data are used.
 
 ---
 
@@ -495,6 +513,10 @@ All outbound HTTP goes through one wrapper, `backend/app/clients/egress.py`:
   response size cap on every call, query strings never logged.
 - Only modules under `backend/app/clients/` may import an HTTP library, and only `egress.py` may
   construct a client (tests enforce both).
+- The one other outbound path is the LLM provider: `GeminiProvider` uses the vendor SDK
+  (`google-genai`), whose transport is its own, so Gemini's host is not in the allowlist. The SDK
+  may be imported in `agent/llm/gemini.py` only (a test pins that), it is never called by the
+  tests, and it receives only sanitised, fenced telemetry and tool results (section 9.2).
 - The test suite blocks all non-loopback sockets and DNS by default (autouse fixture), so a test
   that tries to reach the network fails loudly; mocks and fixtures are used instead.
 
@@ -537,11 +559,73 @@ occurrence of that tag inside the data neutralized so the fence cannot be closed
 Wrapping is a hygiene measure for the model; it is **not** what stops harmful actions - the tool
 whitelist and scope validator do.
 
-### 9.3 Known limitations (Phase 1)
+### 9.3 Known limitations (as of Phase 4)
 
 - `POST /api/session` and the project endpoints have no user authentication. The server is meant to
   bind to `127.0.0.1` for a single local user; CORS keeps other web origins from reading responses
-  but is not an authorization mechanism. Do not expose the port.
+  but is not an authorization mechanism. Do not expose the port. (Planned for Phase 5.)
 - The audit log is append-only at the SQL-statement level. Someone with write access to the database
   file can still drop the table or replace the file; tamper-evidence (hash chaining) is future work.
-- Version matching says "affected version", not "exploitable" (section 5).
+- Version matching says "affected version", not "exploitable" (section 5). CPE attributes other than
+  vendor, product, version and update are ignored (section 5.7).
+- Telemetry `remote_ip` and `cookie_names` are accepted by the backend, but the extension does not
+  send them yet; without `remote_ip` the exposure step is skipped.
+- Prompt-injection handling is layered hygiene plus structural limits (section 10.4); it is not a
+  proof that a model can never be misled, which is why no model output can reach a tool outside the
+  whitelist, a CVE outside the gate, or a score.
+
+---
+
+## 10. Agent design (Phase 4)
+
+### 10.1 Pieces
+
+| Module | Role |
+|--------|------|
+| `agent/llm/base.py` | Provider interface; `AgentStep` (thought, up to 10 tool proposals, `done`, explanations). Unknown keys in a reply are ignored. Malformed output: one retry with the reason, then the run fails safely (`llm_failed`), never crashes. |
+| `agent/llm/mock.py` | Deterministic offline provider, scripted per fixture target (`PLANS`). Default (`LLM_PROVIDER=mock`). |
+| `agent/llm/gemini.py` | Gemini via `google-genai`; `GEMINI_MODEL`; JSON output; timeouts; backoff for 429/5xx; token usage logged and audited; tested with a fake client only. |
+| `agent/sanitizer.py` | Sanitise, flag and neutralise untrusted text; fence it. |
+| `agent/state.py` | Facts derived by code: observed products, hypotheses, indicators. |
+| `agent/confidence.py` | Section 6. |
+| `agent/loop.py` | The loop, argument policy, streaming, findings, review cards. |
+| `grounding/gate.py` | Section 5 item 5. |
+| `agent/store.py` | Findings and review decisions. |
+| `agent/run.py` | `python -m app.agent.run --target T1 --provider mock`. |
+
+### 10.2 What the model controls and what it does not
+
+- **Tools.** Names are checked against the registry whitelist (`unknown_tool` otherwise); each call
+  passes the registry's schema and scope checks; at most 4 calls per round and 20 per session.
+  Every refusal is audit-logged (`tool_refused`) and streamed as a `tool_result` with status
+  `refused`. A call identical to an earlier one is not run again.
+- **Arguments.** `fingerprint_technologies` always runs on the telemetry that really arrived (the
+  model cannot supply its own headers). `nvd_cve_search` only accepts `(vendor, product, version)`
+  tuples that code derived from evidence (`unobserved_product_version` otherwise).
+- **Observed products.** From fingerprint results with a version; for a technology without one,
+  from a version a third-party index reports for the same product (only the product token is
+  compared, because vendor names differ between sources).
+- **Findings.** Built after the loop from the database through the gate; severity, CVSS and the CVE
+  list come from NVD records. The model contributes only explanation text, scrubbed of any CVE id
+  that did not pass the gate.
+- **Audit.** `agent_started`, `agent_refused`, `agent_thought`, `tool_call`, `tool_result`,
+  `tool_refused`, `duplicate_call_skipped`, `injection_flagged`, `thought_scrubbed`,
+  `explanation_scrubbed`, `llm_usage`, `llm_malformed_output`, `llm_failed`, `rejected_candidate`,
+  `finding_created`, `agent_finished` (actor `agent`); `review_decision` (actor `human`).
+
+### 10.3 Start conditions and review
+
+- The loop refuses to start (`agent_refused`) if the telemetry URL is out of scope; the WebSocket
+  path already rejects such telemetry before the agent exists.
+- One agent run per WebSocket session at a time (`AGENT_ENABLED`, default on); further telemetry
+  while a run is active is logged (`agent_skipped_busy`) and not queued.
+- A `review_decision` changes only the `Finding` row (`pending` -> `approved` | `rejected`, once)
+  and writes the audit row. There is no code path from a decision to any outbound request.
+
+### 10.4 Untrusted text
+
+Telemetry, tool outputs derived from the target and third-party data are sanitised
+(`security.sanitize_telemetry`), scanned for instruction-like text, role-play framing, tool-call
+syntax, offensive-tool vocabulary and references to non-whitelisted tools, neutralised
+(`[flagged-injection:<kind>]`) and fenced in `<untrusted_target_telemetry>`. Every flag is audited
+(`injection_flagged`). This is hygiene for the model; the controls in 10.2 are what hold.

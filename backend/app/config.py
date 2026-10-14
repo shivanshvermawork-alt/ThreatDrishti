@@ -35,11 +35,19 @@ class Settings(BaseSettings):
     llm_provider: Literal["mock", "gemini"] = "mock"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.5-flash"
+    gemini_timeout_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
+    gemini_max_retries: int = Field(default=2, ge=0, le=5)
+
+    # Agent (Phase 4). When enabled, in-scope telemetry arriving on the WebSocket starts one agent
+    # run per session at a time. Off in tests unless a test turns it on.
+    agent_enabled: bool = True
     nvd_api_key: SecretStr = SecretStr("")
 
     # Recon tools (Phase 3): "fixture" reads evaluation/fixtures only; "live" calls the approved
     # third-party APIs (never the target).
     recon_mode: Literal["fixture", "live"] = "fixture"
+    # Fixture mode only: which evaluation/fixtures/<target>/ the recon tools read (for demos).
+    recon_fixture_target: str | None = None
     shodan_api_key: SecretStr = SecretStr("")
     censys_api_id: SecretStr = SecretStr("")
     censys_api_secret: SecretStr = SecretStr("")
@@ -63,6 +71,11 @@ class Settings(BaseSettings):
 
     # Set when JWT_SECRET was empty and a throwaway secret was generated.
     jwt_secret_is_ephemeral: bool = Field(default=False, exclude=True)
+
+    @field_validator("recon_fixture_target", mode="before")
+    @classmethod
+    def _blank_target_is_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

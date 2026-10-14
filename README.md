@@ -10,9 +10,9 @@ Safety is enforced in code, not prompts: the agent has exactly four read-only to
 checked against a server-side scope, and a CVE can only be shown if a deterministic version-range
 match found it. Full design: [`docs/SPEC.md`](docs/SPEC.md).
 
-**Status: Phase 3 done.** Spec, backend skeleton, local NVD mirror with a rule-based CPE version
-matcher, the real `nvd_cve_search` tool and the three passive recon tools (fingerprint, crt.sh,
-exposure, each with an offline fixture mode) are working. Each phase has its own section below.
+**Status: Phase 4 done.** Spec, backend skeleton, local NVD mirror with a rule-based CPE version
+matcher, the real `nvd_cve_search` tool, the three passive recon tools (fingerprint, crt.sh,
+exposure, each with an offline fixture mode) and the gated ReAct agent are working. Each phase has its own section below.
 
 | Phase | Scope |
 |-------|-------|
@@ -20,7 +20,7 @@ exposure, each with an offline fixture mode) are working. Each phase has its own
 | 1 | Working skeleton - done |
 | 2 | NVD sync + CVE matcher + `nvd_cve_search` - done |
 | 3 | Recon tools (fingerprint, crt.sh, exposure), egress guard, fixtures - done |
-| 4 | ReAct agent with the LLM (mock or Gemini), gate, review cards |
+| 4 | ReAct agent with the LLM (mock or Gemini), gate, review cards - done |
 | 5 | Staging benchmark, evaluation, REST authentication, extension integration |
 
 ## Prerequisites
@@ -169,6 +169,43 @@ cd backend
 ..\.venv\Scripts\python.exe -m app.recon record T1 --domain your-public-host.example --ip 203.0.113.10
 ```
 
+## Phase 4: the ReAct agent
+
+A Reason -> Act -> Observe agent over the four whitelisted tools. It stops when every hypothesis is
+resolved (confidence >= 0.80 for what it found) or after 5 rounds, and it can never surface a CVE
+that did not pass the NVD matcher.
+
+- **The model only proposes.** Thoughts, which whitelisted tool to try next, and explanation text.
+  Unknown tool names are refused and audit-logged; arguments go through the registry (schema and
+  scope); `fingerprint_technologies` always runs on the telemetry that really arrived;
+  `nvd_cve_search` only accepts version tuples that code derived from evidence.
+- **Findings come from the database.** `app/grounding/gate.py` re-verifies every CVE id (from the
+  model, the page, a third-party hint or the tool itself): it must exist in the local `cve` table
+  and match an observed product and version by rule. Anything else is dropped and logged as
+  `rejected_candidate`. Severity, CVSS and the CVE list are copied from NVD records.
+- **Confidence is computed**, never asked for (weights in SPEC section 6).
+- **Everything the target says is untrusted:** sanitised, scanned for injection phrases, fenced.
+- **Over the WebSocket** (`AGENT_ENABLED=true`): in-scope telemetry starts a run; `agent_thought`,
+  `tool_call`, `tool_result` and `review_card` stream back with ordered `seq` numbers;
+  `review_decision` approves or rejects a finding (database and audit log only, no action on any target).
+
+```powershell
+cd backend
+# Run the deterministic mock agent on a fixture target (no key, no network). Needs the NVD data:
+# run `python -m app.nvd sync --save-snapshot` (or `load-snapshot`) first.
+..\.venv\Scripts\python.exe -m app.agent.run --target T1 --provider mock
+..\.venv\Scripts\python.exe -m app.agent.run --target T4 --provider mock --verbose
+```
+
+```powershell
+# One REAL Gemini run on a fixture (needs GEMINI_API_KEY in .env; the only script that calls Gemini)
+powershell -ExecutionPolicy Bypass -File .\scripts\smoke_gemini.ps1 -Target T1
+```
+
+The CLI writes `pending` findings into the database under project `bench-<target>`. To try the
+WebSocket path against fixtures, set `RECON_FIXTURE_TARGET=T1` in `.env` and put that target's scope
+(see `evaluation\fixtures\T1\meta.json`) on a project.
+
 ## Layout
 
 ```
@@ -177,6 +214,8 @@ backend/app/tools/  registry.py (the gate) + the four whitelisted tools
 backend/app/clients/ approved outbound API clients (NVD so far)
 backend/app/grounding/ CPE matcher, version ordering, NVD lookup
 backend/app/nvd/    NVD mirror: ingest, snapshots, sync, CLI
+backend/app/recon/  fingerprint engine, response parsers, fixtures, recording CLI
+backend/app/agent/  ReAct loop, LLM providers, sanitizer, confidence, review store
 data/nvd_snapshot/  raw NVD JSON saved by `sync --save-snapshot`
 backend/tests/      pytest suite incl. test_safety_contracts.py
 extension/          TypeScript MV3 extension (esbuild -> extension/dist)

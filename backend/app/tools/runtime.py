@@ -56,6 +56,9 @@ def get_runtime() -> ToolRuntime:
         engine = create_db_engine(settings.database_url)
         init_db(engine)
         _default = ToolRuntime(
-            engine=engine, settings=settings, recon_mode=getattr(settings, "recon_mode", "fixture")
+            engine=engine,
+            settings=settings,
+            recon_mode=settings.recon_mode,
+            fixture_target=settings.recon_fixture_target,
         )
     return _default

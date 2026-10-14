@@ -20,6 +20,10 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # Tests use bare asserts and deliberately contain hostile-looking strings.
 "backend/tests/**" = ["S101", "S105", "S106", "S108"]
+# The benchmark harness is mostly report prose and data tables in long strings; E501 is not enforced
+# there or in its test (every other rule is).
+"evaluation/**" = ["E501"]
+"backend/tests/test_benchmark.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]

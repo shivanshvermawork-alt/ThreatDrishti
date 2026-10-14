@@ -23,7 +23,8 @@ switch, and advisory export are working. Each phase has its own section below.
 | 3 | Recon tools (fingerprint, crt.sh, exposure), egress guard, fixtures - done |
 | 4 | ReAct agent with the LLM (mock or Gemini), gate, review cards - done |
 | 5 | Full extension (passive capture, scope, kill switch, review UI), REST authentication, advisory export - done |
-| 6 | Staging benchmark and evaluation |
+| 6 | Benchmark harness: Docker targets, independent ground truth, precision/recall, hallucination baseline, adversarial suite - done (Docker part written, not run) |
+| 7 | Report assets, claims table, demo script, verify-all script - done |
 
 ## Prerequisites
 
@@ -286,7 +287,7 @@ extension/          TypeScript MV3 extension (esbuild -> extension/dist)
 extension/src/capture, shared, page, sidepanel   capture controller, redaction/scope/kill switch, injected readers, UI
 extension/tests/    node:test unit tests (npm test)
 docs/SPEC.md        the written specification
-evaluation/         benchmark placeholder (Phase 5)
+evaluation/         benchmark harness, Docker targets, fixtures, results (Phase 6)
 ```
 
 ## Developer commands

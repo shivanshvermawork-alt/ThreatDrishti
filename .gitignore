@@ -39,3 +39,4 @@ data/nvd_snapshot/*.json.tmp
 backend/tests/.snapshot_cache/
 .api_token
 .test-build/
+evaluation/results/.work/

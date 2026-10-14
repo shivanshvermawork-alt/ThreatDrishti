@@ -1,0 +1,53 @@
+{
+  "target": "T2",
+  "surfaced": [
+    {
+      "cve_id": "CVE-2021-23017",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "nginx",
+      "version": "1.20.0",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-3618",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "nginx",
+      "version": "1.20.0",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-41741",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "nginx",
+      "version": "1.20.0",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-41742",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "nginx",
+      "version": "1.20.0",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-44487",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "nginx",
+      "version": "1.20.0",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-23419",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "nginx",
+      "version": "1.20.0",
+      "conditional": false
+    }
+  ]
+}

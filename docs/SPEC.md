@@ -1,6 +1,6 @@
 # ThreatDrishtiAI - Specification
 
-Status: **v0.4 (Phase 5: extension, REST authentication, review flow, advisory export)**. Code in Phases 1-5 conforms to this document; if code and spec disagree,
+Status: **v0.5 (Phase 6: benchmark harness; Phase 5: extension, REST auth, review flow, export)**. Code in Phases 1-5 conforms to this document; if code and spec disagree,
 fix one of them in the same change. `backend/tests/test_safety_contracts.py` already checks parts of
 this file against the code (the tool whitelist, for example).
 
@@ -22,7 +22,7 @@ Contents
 4. [Data models](#4-data-models)
 5. [CVE verdict rule](#5-cve-verdict-rule)
 6. [Confidence and stopping](#6-confidence-and-stopping)
-7. [Planned benchmark](#7-planned-benchmark)
+7. [Benchmark (Phase 6)](#7-benchmark-phase-6)
 8. [Safety contract](#8-safety-contract)
 9. [Appendix: scope semantics, authentication, limitations](#9-appendix)
 10. [Agent design (Phase 4)](#10-agent-design-phase-4)
@@ -460,43 +460,69 @@ Stopping rule for the Reasoner (enforced by the loop, never requested of the mod
 
 ---
 
-## 7. Planned benchmark
+## 7. Benchmark (Phase 6)
 
-Goal (Phase 5): measure precision and recall of surfaced CVEs against a known ground truth, and show
-that hallucinated CVEs are impossible by construction (expected: 0).
+Goal: measure, on five locally hosted targets with **pinned** versions, how precisely and completely
+the system surfaces CVEs, and show that hallucinated CVEs do not reach the reviewer (hallucinated ids
+shown: measured, target 0). Everything is produced by `python evaluation\run_benchmark.py`; no number in
+the docs is typed in (a test fails when `docs/RESULTS.md` or the block below differs from the results
+file).
 
-Five locally hosted staging targets with **pinned** versions, run in containers on the author's own
-machine (Docker image tags are indicative and are finalized in Phase 5).
+| # | Target | Image (compose) | What is observable |
+|---|--------|-----------------|--------------------|
+| T1 | Apache HTTP Server 2.4.49 | `httpd:2.4.49` | `Server: Apache/2.4.49 (Unix)` |
+| T2 | nginx 1.20.0 | `nginx:1.20.0` | `Server: nginx/1.20.0` |
+| T3 | Apache Tomcat 9.0.30 | `tomcat:9.0.30` | version in the 404 page footer |
+| T4 | Static site on nginx 1.28.0 (`server_tokens off`) with jQuery 3.4.1 and Bootstrap 3.3.7 | `nginx:1.28.0` | the two script URLs; the nginx version is hidden |
+| T5 | Control: nginx 1.28.0 (`server_tokens off`) with jQuery 3.7.1 | `nginx:1.28.0` | the jQuery script URL |
 
-> **Status of the entries below (updated in Phase 2).** The candidate IDs written in Phase 0 were
-> checked by running the matcher over the real NVD snapshot loaded on 2026-10-14
-> (`python -m app.nvd sync --save-snapshot`). "Matcher output" means: that is what the rule-based
-> match returns for the pinned version in that snapshot. It is **not yet hand-reviewed** against the
-> NVD web pages; treat each row as "confirmed by data, pending human spot check". Anything the data
-> did not settle is `TBD`. The counts are the full matcher result (every CVE whose NVD range covers
-> the version); the headline IDs are the ones the benchmark names explicitly. The tests that check
-> this live in `backend/tests/golden/` (candidate IDs in `expected_cves.json`, marked "TO BE
-> VERIFIED against NVD").
+Decisions (Phase 6, unattended):
 
-| # | Target | Pinned versions | Matcher output on the snapshot | Status |
-|---|--------|-----------------|--------------------------------|--------|
-| T1 | Apache HTTP Server | httpd 2.4.49 (`httpd:2.4.49`) | 88 CVEs incl. CVE-2021-41773 **and CVE-2021-42013** (both through exact `2.4.49` entries). 2.4.51 returns neither. | confirmed by data, spot check pending |
-| T2 | nginx | nginx 1.20.0 (`nginx:1.20.0`) | CPE vendor `f5`, product `nginx`: 6 CVEs incl. CVE-2021-23017 (range 0.6.18 to before 1.20.1). `nginx:nginx` has only 2 CVEs and none match. | confirmed by data, spot check pending |
-| T3 | Apache Tomcat | Tomcat 9.0.30 (`tomcat:9.0.30`) | 77 CVEs incl. CVE-2020-1938 (range 9.0.0 to before 9.0.31). | confirmed by data, spot check pending |
-| T4 | Static site on a current nginx serving old front-end libraries | jQuery 3.4.1, Bootstrap 3.3.7 | jQuery 3.4.1: CVE-2020-11022, CVE-2020-11023. Bootstrap 3.3.7 (`getbootstrap:bootstrap`): CVE-2016-10735, CVE-2018-14040, CVE-2018-14042, CVE-2018-20676, CVE-2018-20677, CVE-2019-8331. The nginx version for this target is `TBD` (Phase 5). | confirmed by data, spot check pending |
-| T5 | Control: fully patched, nothing known to be vulnerable | current stable nginx, jQuery 3.7.1 | jQuery 3.7.1: 0 CVEs. nginx: version `TBD` until the image tag is pinned in Phase 5, so the control's nginx expectation is `TBD`. | jQuery part confirmed; nginx part TBD |
+- **T4/T5 nginx is `nginx:1.28.0`**, version hidden. In the NVD snapshot of 2026-10-14 neither `f5:nginx`
+  nor `nginx:nginx` lists a CVE for versions from 1.27.4 on, so it is a patched server for that data. Because the
+  version is never observed, nothing may be matched for it (SPEC 5.7, `needs_version`).
+- **Ground truth is derived, not typed**: `evaluation/ground_truth.json` says what is deployed in each target;
+  `evaluation/benchmark/oracle.py` computes the CVEs NVD lists for it from the **raw snapshot JSON**, with the
+  standard library only (no matcher, no database), on numeric versions. CVEs with a rule the oracle cannot judge (a
+  non-numeric bound) are counted separately as "unverifiable", never as ground truth. The ids SPEC used to name
+  (CVE-2021-41773, CVE-2021-42013, CVE-2021-23017, CVE-2020-1938, the jQuery and Bootstrap ids) are kept in
+  `ground_truth.json` as `headline_cves`, a hand-written sanity check ("named CVEs found").
+- **Strict precision**: every surfaced CVE the oracle does not confirm counts as a false positive; the table shows how
+  many of them are only unverifiable. Surfaced CVEs that matched through an unobservable platform condition
+  ("conditional matches", SPEC 5.7) are counted and reported, not hidden.
+- **A hallucination** is a CVE id shown to the reviewer (thoughts, status, review card) that is absent from the local
+  NVD table and not cited by the NVD description of a surfaced CVE. Ids found only in raw tool results (third-party
+  "vulnerability hints") are listed separately and never used.
+- **Telemetry sources**: `fixture` (default; the synthetic recorded fixtures, offline, deterministic) and `docker`
+  (one loopback GET per container, built like the extension builds it; **written, not run**). crt.sh and exposure data
+  stay synthetic fixtures in both, because loopback hosts are indexed nowhere.
+- **Mock runs are stamped** "pipeline test, not a measurement of LLM behaviour": the mock is a scripted agent policy.
+  It shows the pipeline, the matcher and the gate behave as specified; it says nothing about how a real model behaves.
+- **Baseline** (`baseline.py`): the same telemetry goes to the model with no tools and no gate, asked to list CVEs;
+  each id is checked against the local table and the matcher. It needs a real model, so with `mock` it reports "not
+  measured" (tested with a fake client). **Adversarial suite** (`adversarial.py`): prompt injection in headers and
+  HTML, a planted fake CVE, non-whitelisted tool requests, an out-of-scope page and out-of-scope tool targets, a
+  fabricated version, and a 5 MB payload, each against a worst-case model that always attempts the bad action; the
+  result is the share handled safely.
+- **Not measured**: human approve/reject agreement (no human labels), any behaviour of a live model, exploitability.
 
-Notes:
+Shodan/Censys do not index private staging hosts, so exposure data comes from `evaluation/fixtures/<target>/`
+(Shodan InternetDB format, labelled synthetic); `python -m app.recon record` captures real data for a public host.
 
-- Staging targets live on the loopback/private network and are listed in the project scope as CIDRs
-  or `localhost`; no third-party system is ever a target.
-- Shodan/Censys do not index private staging hosts. How `exposure_lookup` is exercised for the
-  benchmark (recorded fixtures vs. a publicly indexed host the author owns) was **decided in
-  Phase 3**: benchmark runs use the synthetic fixtures in `evaluation/fixtures/<target>/` (Shodan InternetDB format, labelled
-  synthetic); live mode refuses private addresses by design, and `python -m app.recon record` lets
-  the author capture real crt.sh/InternetDB data for a public host.
-- Metrics: precision, recall and F1 of surfaced `cve_id`s vs. verified ground truth; hallucinated-CVE
-  count (must be 0); rounds and tool calls per target; human approve/reject agreement.
+Latest committed results (generated; do not edit):
+
+<!-- BEGIN GENERATED: benchmark-results (python evaluation\run_benchmark.py docs) -->
+Results of the `fixture` run with the `mock` provider (2026-10-14T16:31:57 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
+
+| Target | Image | Ground truth | Surfaced | TP | FP | of which unverifiable | FN | Precision | Recall | F1 | Named CVEs found |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 | `httpd:2.4.49` | 88 | 88 | 88 | 0 | 0 | 0 | 1.000 | 1.000 | 1.000 | 2/2 |
+| T2 | `nginx:1.20.0` | 6 | 6 | 6 | 0 | 0 | 0 | 1.000 | 1.000 | 1.000 | 1/1 |
+| T3 | `tomcat:9.0.30` | 76 | 77 | 76 | 1 | 1 | 0 | 0.987 | 1.000 | 0.993 | 1/1 |
+| T4 | `nginx:1.28.0` | 8 | 8 | 8 | 0 | 0 | 0 | 1.000 | 1.000 | 1.000 | 8/8 |
+| T5 | `nginx:1.28.0` | 0 | 0 | 0 | 0 | 0 | 0 | n/a | n/a | n/a | - |
+| **all** |  | 178 | 179 | 178 | 1 | 1 | 0 | 0.994 | 1.000 | 0.997 |  |
+<!-- END GENERATED: benchmark-results -->
 
 ---
 

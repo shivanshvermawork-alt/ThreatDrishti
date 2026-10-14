@@ -881,3 +881,33 @@ Decisions made unattended:
   its benchmark and report output to a temporary folder, so committed results stay untouched.
 - `docs/REPORT_UPDATE_NOTES.md` maps report sections to `{{DP.name}}` placeholders (DP = data point), each defined by
   a field of `results.json` in `placeholders.csv`.
+
+---
+
+## 13. Fix guidance, risk ranking, comparison and usability (Phases 8+)
+
+Principle for everything in this section: verdicts (which CVE applies) come only from the CPE matcher against local NVD
+data. The data added here is used only to **explain and rank findings that already passed the gate**; no module that
+makes or filters a verdict imports it, and tests prove that breaking or removing it leaves the set of CVEs unchanged.
+
+### 13.1 Fix guidance and the version-vs-range bar (Item 1)
+
+`backend/app/grounding/fixed_in.py` (pure, no database) derives, from the matched NVD rule(s) only:
+
+| Matched rule | Guidance |
+|--------------|----------|
+| has `versionEndExcluding` X | `fixed in: X or later` |
+| only `versionEndIncluding` X, or an exact version X | `no fixed version stated in NVD; at least newer than X` |
+| open-ended, all versions, or nothing | `unknown` |
+
+With several matched rules the highest ceiling wins; an open-ended rule makes it `unknown`; at a tie an inclusive
+ceiling beats an exclusive one (so it is not called a fix). Distribution-style versions are kept verbatim. The fix is never
+guessed. Each card, and each exported advisory, also carries a **backport caveat**: distribution packages (Debian, Red Hat...)
+often backport fixes, so the observed version may be patched although the upstream range says affected.
+
+Stored in the finding's `nvd_rule` evidence item (`matched_rules`, `fixed_in`, `range_bar`), sent in `review_card`
+(`fixed_in`, `range_bar`, `distro_caveat`) and exported (`fixed_in`, `affected_ranges`, `backport_caveat`, plus Markdown
+lines). The bar data lists each matched range (lower/upper bound, inclusive flags, exact, position of the observed version
+when it can be computed numerically) and a text alternative; the panel draws a hatched affected zone with text labels for
+the bounds and the observed version, so it never relies on colour alone, and says "schematic, not to scale". If guidance
+cannot be built the finding says `unknown` and the verdict is untouched.

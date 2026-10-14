@@ -60,6 +60,7 @@ from app.agent.store import create_finding
 from app.config import Settings
 from app.db import run_db, write_audit
 from app.grounding.cpe_matcher import normalize_token
+from app.grounding.fixed_in import DISTRO_CAVEAT, build_range_bar, derive_fixed_in
 from app.grounding.gate import (
     Candidate,
     GateOutcome,
@@ -941,6 +942,7 @@ class AgentLoop:
                     ],
                     "summary": fired.describe(),
                 },
+                **explain_fix(gated.verdict.fired, gated.observed.version),
                 "nvd_data_as_of": as_of,
                 "cvss_v3_score": cve.cvss_v3_score,
                 "cvss_v3_vector": cve.cvss_v3_vector,
@@ -1002,6 +1004,36 @@ class AgentLoop:
 # ----------------------------------------------------------------------------- module helpers
 
 
+def explain_fix(fired: Any, observed: str) -> dict[str, Any]:
+    """Fix guidance and range-bar data for a finding that already passed the gate.
+
+    Explanation only: it cannot change a verdict, and if it fails the finding simply says "unknown".
+    """
+    try:
+        rules = [
+            {
+                "kind": f.kind,
+                "criteria": f.criteria,
+                "checks": [
+                    {"bound": c.bound, "limit": c.limit, "satisfied": c.satisfied} for c in f.checks
+                ],
+            }
+            for f in fired
+        ]
+        return {
+            "matched_rules": rules,
+            "fixed_in": derive_fixed_in(rules),
+            "range_bar": build_range_bar(rules, observed),
+        }
+    except Exception:  # noqa: BLE001 - guidance is optional; the verdict is unaffected
+        logger.warning("could not derive fix guidance", exc_info=True)
+        return {
+            "matched_rules": [],
+            "fixed_in": {"status": "unknown", "version": None, "text": "unknown"},
+            "range_bar": None,
+        }
+
+
 def _nvd_data_as_of(engine: Engine, vendor: str, product: str) -> str | None:
     """When this product's NVD data was last loaded (``nvd_sync_state``), as an ISO string."""
     with Session(engine) as session:
@@ -1036,6 +1068,9 @@ def review_card(
         "nvd_data_as_of": details["nvd_data_as_of"],
         "cve_published": details["cve_published"],
         "target_url": details["target_url"],
+        "fixed_in": details["fixed_in"],
+        "range_bar": details["range_bar"],
+        "distro_caveat": DISTRO_CAVEAT,
         "reviewed_at": finding.reviewed_at.isoformat() if finding.reviewed_at else None,
         "reviewer_note": finding.reviewer_note,
         "confidence": finding.confidence,

@@ -18,6 +18,7 @@ from sqlalchemy import Engine
 from sqlmodel import Session, select
 
 from app.agent.cards import card_details
+from app.grounding.fixed_in import DISTRO_CAVEAT
 from app.models import FINDING_APPROVED, Finding, Project
 from app.security import sanitize_telemetry
 
@@ -115,6 +116,9 @@ def build_advisory(finding: Finding) -> dict[str, Any]:
         "confidence_breakdown": finding.confidence_breakdown,
         "evidence": evidence,
         "matched_rule": details["matched_rule"],
+        "fixed_in": details["fixed_in"],
+        "affected_ranges": details["range_bar"],
+        "backport_caveat": DISTRO_CAVEAT,
         "nvd_data_as_of": details["nvd_data_as_of"],
         "cve_published": details["cve_published"],
         "discovery_method": DISCOVERY_METHOD,
@@ -215,6 +219,11 @@ def render_markdown(document: dict[str, Any]) -> str:
         lines += [
             f"- **Confidence:** {adv['confidence']:.2f} (computed from evidence, not by the model)",
             f"- **Matched rule:** {_md(rule.get('summary') or 'not recorded')}",
+            f"- **Fix guidance:** {_md(adv['fixed_in']['text'])} "
+            "(derived from the matched NVD range; never guessed)",
+            "- **Affected range:** "
+            + _md((adv["affected_ranges"] or {}).get("text", "not recorded")),
+            f"- **Backport caveat:** {_md(adv['backport_caveat'])}",
             f"- **NVD data as of:** {_md(adv['nvd_data_as_of'] or 'not recorded')}",
             f"- **Discovery method:** {_md(adv['discovery_method'])}",
             f"- **Observed:** {_md(stamps['observed_at'] or 'not recorded')}; "

@@ -184,6 +184,7 @@ CLAIMS: list[Claim] = [
     Claim("C14", "SPEC 11.5", "The kill switch stops capture and the connection and stays halted across restarts.", "`npm test` (killswitch.test.ts, capture.test.ts) and `pytest backend\\tests\\test_phase5_flow.py`", _tests("verified by test", scope="automated tests; not tried in a real Chrome")),
     Claim("C15", "SPEC 11.6", "Only human-approved findings are exported.", "`pytest backend\\tests\\test_phase5_flow.py`", _tests("verified by test")),
     Claim("C16", "SPEC 6", "Confidence is computed by code from evidence; the model's own score is ignored.", "`pytest backend\\tests\\test_agent_basics.py`", _tests("verified by test")),
+    Claim("C24", "SPEC 13.1", "Fix guidance is derived from the matched NVD range, never guessed, and cannot change which CVEs are returned.", "`pytest backend\tests\test_fixed_in.py`", _tests("verified by test")),
     Claim("C17", "SPEC 6", "The agent stops within 5 rounds and 20 tool calls.", "`agent.rounds` and `agent.tool_calls` in results.json.", rounds),
     Claim("C18", "SPEC 5.7", "Conditional matches (unobservable platform conditions) are disclosed, not hidden.", "`score.surfaced_conditional` in results.json.", conditional),
     Claim("C19", "SPEC 7", "The five Docker targets reproduce these results on real containers.", "`python evaluation\\run_benchmark.py --source docker` (needs Docker Desktop).", lambda _r: ("not measured", NOT_MEASURED, "Docker could not start where this was developed; image tags are UNVERIFIED")),

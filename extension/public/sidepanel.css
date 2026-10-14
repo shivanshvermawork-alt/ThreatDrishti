@@ -394,3 +394,21 @@ details.more-info summary { cursor: pointer; color: var(--accent); font-weight: 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ------------------------------------------------------------------ version vs range bar */
+.rbar { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); }
+.rbar-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 6px; }
+.rbar-row + .rbar-row { margin-top: 8px; }
+.rbar-track { position: relative; height: 14px; border-radius: 7px; background: var(--bg); border: 1px solid var(--border); }
+.rbar-zone {
+  position: absolute; top: 0; bottom: 0; border-radius: 7px; border: 1px solid var(--sev-high);
+  background: repeating-linear-gradient(45deg, var(--bad-soft) 0 4px, transparent 4px 8px);
+}
+.rbar-track[data-open-start="true"] .rbar-zone { border-left-style: dashed; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.rbar-track[data-open-end="true"] .rbar-zone { border-right-style: dashed; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.rbar-marker { position: absolute; top: -3px; transform: translateX(-50%); color: var(--text); font-size: 12px; line-height: 1; }
+.rbar-marker span { display: block; margin-top: 15px; }
+.rbar-labels { display: flex; justify-content: space-between; gap: 6px; margin-top: 14px; font: 11px var(--mono); }
+.rbar-observed { font-family: var(--sans); }
+.rbar-text { margin-top: 6px; font-size: 11px; color: var(--muted); }
+.caveat { margin-top: 2px; font-size: 11px; color: var(--muted); }

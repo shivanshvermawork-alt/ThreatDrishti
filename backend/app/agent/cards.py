@@ -32,6 +32,9 @@ def card_details(finding: Finding) -> dict[str, Any]:
         "cvss_v3_score": rule.get("cvss_v3_score"),
         "cvss_v3_vector": rule.get("cvss_v3_vector"),
         "matched_rule": rule.get("matched_rule"),
+        "fixed_in": rule.get("fixed_in")
+        or {"status": "unknown", "version": None, "text": "unknown"},
+        "range_bar": rule.get("range_bar"),
         "nvd_data_as_of": rule.get("nvd_data_as_of"),
         "cve_published": rule.get("cve_published"),
         "target_url": observation.get("url"),

@@ -14,6 +14,7 @@ import {
   type SeverityGroup,
   type StatusFilter,
 } from "./grouping";
+import { barGeometry } from "./rangebar";
 import { cardList, type AppState, type StreamItem } from "./store";
 
 // ---------------------------------------------------------------------- header, meter, stream
@@ -184,6 +185,39 @@ function barFill(percent: number): HTMLElement {
   return fill;
 }
 
+/** Version-vs-range bar: text labels and a hatched zone, so it never relies on colour alone. */
+export function renderRangeBar(card: ReviewCardPayload): HTMLElement | null {
+  const bar = card.range_bar;
+  const shapes = barGeometry(bar);
+  if (!bar || shapes.length === 0) return null;
+  const rows = shapes.map((shape) => {
+    const zone = h("div", { class: "rbar-zone", title: "affected range (NVD)" });
+    zone.style.left = `${shape.leftPct}%`;
+    zone.style.width = `${shape.widthPct}%`;
+    const marker = h("div", { class: "rbar-marker", title: `observed ${bar.observed}` }, h("span", { text: "▲" }));
+    marker.style.left = `${shape.markerPct}%`;
+    return h(
+      "div",
+      { class: "rbar-row" },
+      h("div", { class: "rbar-track", data: { openStart: String(shape.openStart), openEnd: String(shape.openEnd) } }, zone, marker),
+      h(
+        "div",
+        { class: "rbar-labels" },
+        h("span", { text: shape.lowerLabel }),
+        h("strong", { class: "rbar-observed", text: `observed ${bar.observed}` }),
+        h("span", { text: shape.upperLabel }),
+      ),
+    );
+  });
+  return h(
+    "div",
+    { class: "rbar", attrs: { role: "img", "aria-label": bar.text } },
+    h("div", { class: "rbar-title", text: "Observed version vs affected range" }),
+    ...rows,
+    h("p", { class: "rbar-text", text: `${bar.text} (schematic, not to scale)` }),
+  );
+}
+
 function evidenceLine(item: Record<string, unknown>): HTMLElement {
   const kind = String(item["kind"] ?? "evidence");
   const detail = String(item["detail"] ?? item["url"] ?? "");
@@ -210,6 +244,11 @@ export function reviewCard(card: ReviewCardPayload, ui: ReviewUi, busy: boolean,
   );
   fact("NVD data", formatTimestamp(card.nvd_data_as_of));
   if (card.target_url) fact("Seen at", card.target_url);
+  fact(
+    "Fix",
+    card.fixed_in?.text ?? "unknown",
+    h("div", { class: "caveat", text: card.distro_caveat ?? "" }),
+  );
 
   const evidence = (card.evidence ?? []).filter((e) => e && e["kind"] !== "nvd_rule" && e["kind"] !== "observation");
   const more = h(
@@ -261,6 +300,7 @@ export function reviewCard(card: ReviewCardPayload, ui: ReviewUi, busy: boolean,
     ),
     h("div", { class: "product", text: `${card.technology ?? "unknown"} ${card.version ?? ""}`.trim() }),
     facts,
+    renderRangeBar(card),
     h(
       "div",
       { class: "conf", title: "Confidence is computed from evidence by code, never by the model" },

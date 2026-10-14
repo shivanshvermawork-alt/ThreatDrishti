@@ -129,6 +129,9 @@ export interface ReviewCardPayload {
   nvd_data_as_of: string | null;
   cve_published?: string | null;
   target_url: string | null;
+  fixed_in?: { status: "fixed_in" | "no_fix_stated" | "unknown"; version: string | null; text: string };
+  range_bar?: import("../sidepanel/rangebar").RangeBarData | null;
+  distro_caveat?: string;
   reviewed_at?: string | null;
   reviewer_note?: string | null;
 }

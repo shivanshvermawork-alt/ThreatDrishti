@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -72,9 +73,21 @@ class ToolInput(BaseModel):
         return []
 
 
+ToolMode = Literal["local", "fixture", "live"]
+
+
 class ToolOutput(BaseModel):
+    """Common envelope of every tool result (docs/SPEC.md section 2).
+
+    ``source`` names where the data came from, ``mode`` says whether it was computed locally, read
+    from a recorded fixture or fetched live, and ``fetched_at`` is when that happened.
+    """
+
     status: ToolStatus = "ok"
     message: str | None = None
+    source: str = ""
+    mode: ToolMode = "local"
+    fetched_at: datetime | None = None
 
     NOT_IMPLEMENTED_MESSAGE: ClassVar[str] = "{tool} is not implemented yet (planned for Phase 2)."
 

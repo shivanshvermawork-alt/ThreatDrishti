@@ -1,0 +1,264 @@
+{
+  "format": 1,
+  "_note": "ThreatDrishtiAI's own signature file (not Wappalyzer). Regexes are matched case-insensitively. {V} expands to a version capture group. A rule only yields a version when it has the {V} group; a technology without a version in the evidence has no version in the output. 'cpe' lists the (vendor, product) pairs that nvd_cve_search should try, in order; an unlisted or wrong pair only produces a no_data answer, never a false CVE. 'min_segments' is how many dot-separated numbers a captured version needs to count (default 3: '10' or '7.4' alone are partial and are ignored).",
+  "version_pattern": "(?P<version>\\d+(?:\\.\\d+){1,3}(?:-(?:rc|beta|alpha|m)\\.?\\d+)?[a-z]?)",
+  "technologies": [
+    {
+      "id": "apache_httpd", "name": "Apache HTTP Server", "category": "web-server",
+      "cpe": [["apache", "http_server"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bApache(?![-\\w]| Tomcat)(?:/{V})?", "weight": 0.9},
+        {"source": "dom", "regex": "\\bApache2? (?:[a-z]+ )?Default Page", "weight": 0.7}
+      ]
+    },
+    {
+      "id": "nginx", "name": "nginx", "category": "web-server",
+      "cpe": [["f5", "nginx"], ["nginx", "nginx"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bnginx(?!-)(?:/{V})?", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "openresty", "name": "OpenResty", "category": "web-server",
+      "cpe": [["openresty", "openresty"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bopenresty(?:/{V})?", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "iis", "name": "Microsoft IIS", "category": "web-server", "min_segments": 2,
+      "cpe": [["microsoft", "internet_information_services"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bMicrosoft-IIS(?:/{V})?", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "litespeed", "name": "LiteSpeed", "category": "web-server",
+      "cpe": [["litespeedtech", "litespeed_web_server"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bLiteSpeed\\b", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "caddy", "name": "Caddy", "category": "web-server",
+      "cpe": [["caddyserver", "caddy"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bCaddy\\b", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "tomcat", "name": "Apache Tomcat", "category": "app-server",
+      "cpe": [["apache", "tomcat"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bApache[ -]Tomcat/{V}", "weight": 0.95},
+        {"source": "dom", "regex": "\\bApache Tomcat/{V}", "weight": 0.9},
+        {"source": "header", "name": "server", "regex": "\\bApache-Coyote", "weight": 0.6},
+        {"source": "cookie", "regex": "^JSESSIONID$", "weight": 0.35}
+      ]
+    },
+    {
+      "id": "jetty", "name": "Eclipse Jetty", "category": "app-server",
+      "cpe": [["eclipse", "jetty"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bJetty(?:[ (/]{V})?", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "php", "name": "PHP", "category": "language",
+      "cpe": [["php", "php"]],
+      "rules": [
+        {"source": "header", "name": "x-powered-by", "regex": "\\bPHP(?:/{V})?", "weight": 0.9},
+        {"source": "header", "name": "server", "regex": "\\bPHP/{V}", "weight": 0.85},
+        {"source": "cookie", "regex": "^PHPSESSID$", "weight": 0.5}
+      ]
+    },
+    {
+      "id": "openssl", "name": "OpenSSL", "category": "library",
+      "cpe": [["openssl", "openssl"]],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "\\bOpenSSL/{V}", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "express", "name": "Express", "category": "framework",
+      "cpe": [["expressjs", "express"]],
+      "rules": [
+        {"source": "header", "name": "x-powered-by", "regex": "\\bExpress\\b", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "aspnet", "name": "ASP.NET", "category": "framework",
+      "cpe": [],
+      "rules": [
+        {"source": "header", "name": "x-aspnet-version", "regex": "{V}", "weight": 0.95},
+        {"source": "header", "name": "x-powered-by", "regex": "\\bASP\\.NET\\b", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "laravel", "name": "Laravel", "category": "framework",
+      "cpe": [["laravel", "laravel"]],
+      "rules": [
+        {"source": "cookie", "regex": "^laravel_session$", "weight": 0.7}
+      ]
+    },
+    {
+      "id": "django", "name": "Django", "category": "framework",
+      "cpe": [["djangoproject", "django"]],
+      "rules": [
+        {"source": "cookie", "regex": "^csrftoken$", "weight": 0.35}
+      ]
+    },
+    {
+      "id": "wordpress", "name": "WordPress", "category": "cms",
+      "cpe": [["wordpress", "wordpress"]],
+      "rules": [
+        {"source": "dom", "regex": "meta\\[generator\\]=WordPress {V}", "weight": 0.95},
+        {"source": "dom", "regex": "meta\\[generator\\]=WordPress\\b", "weight": 0.9},
+        {"source": "script", "regex": "/wp-includes/js/wp-(?:embed|emoji-release)(?:\\.min)?\\.js\\?ver={V}", "weight": 0.85},
+        {"source": "script", "regex": "/wp-(?:includes|content)/", "weight": 0.7},
+        {"source": "header", "name": "link", "regex": "api\\.w\\.org", "weight": 0.8},
+        {"source": "cookie", "regex": "^wordpress_(?:logged_in|test_cookie|sec)", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "drupal", "name": "Drupal", "category": "cms",
+      "cpe": [["drupal", "drupal"]],
+      "rules": [
+        {"source": "dom", "regex": "meta\\[generator\\]=Drupal\\b", "weight": 0.9},
+        {"source": "header", "name": "x-generator", "regex": "\\bDrupal\\b", "weight": 0.9},
+        {"source": "header", "name": "x-drupal-cache", "regex": ".", "weight": 0.8}
+      ]
+    },
+    {
+      "id": "joomla", "name": "Joomla", "category": "cms",
+      "cpe": [],
+      "rules": [
+        {"source": "dom", "regex": "meta\\[generator\\]=Joomla", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "jenkins", "name": "Jenkins", "category": "ci",
+      "cpe": [["jenkins", "jenkins"]],
+      "rules": [
+        {"source": "header", "name": "x-jenkins", "regex": "^{V}", "weight": 0.95},
+        {"source": "header", "name": "x-hudson", "regex": ".", "weight": 0.6},
+        {"source": "dom", "regex": "\\bJenkins(?: ver\\.)? {V}", "weight": 0.9}
+      ]
+    },
+    {
+      "id": "phpmyadmin", "name": "phpMyAdmin", "category": "admin-tool",
+      "cpe": [["phpmyadmin", "phpmyadmin"]],
+      "rules": [
+        {"source": "dom", "regex": "^title=phpMyAdmin", "weight": 0.8}
+      ]
+    },
+    {
+      "id": "jquery", "name": "jQuery", "category": "js-library",
+      "cpe": [["jquery", "jquery"]],
+      "rules": [
+        {"source": "dom", "regex": "global:jQuery\\.fn\\.jquery={V}", "weight": 0.95},
+        {"source": "script", "regex": "/wp-includes/js/jquery/jquery(?:\\.min)?\\.js\\?ver={V}", "weight": 0.85},
+        {"source": "script", "regex": "/jquery/{V}/jquery(?:\\.min)?\\.js", "weight": 0.85},
+        {"source": "script", "regex": "jquery@{V}", "weight": 0.85},
+        {"source": "script", "regex": "/jquery[-.]{V}(?:\\.slim)?(?:\\.min)?\\.js", "weight": 0.85},
+        {"source": "script", "regex": "/jquery(?:\\.slim)?(?:\\.min)?\\.js", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "jquery_ui", "name": "jQuery UI", "category": "js-library",
+      "cpe": [["jqueryui", "jquery_ui"]],
+      "rules": [
+        {"source": "dom", "regex": "global:jQuery\\.ui\\.version={V}", "weight": 0.95},
+        {"source": "script", "regex": "/jqueryui/{V}/", "weight": 0.85},
+        {"source": "script", "regex": "jquery-ui@{V}", "weight": 0.85},
+        {"source": "script", "regex": "/jquery-ui[-.]{V}(?:\\.custom)?(?:\\.min)?\\.js", "weight": 0.85},
+        {"source": "script", "regex": "/jquery-ui(?:\\.custom)?(?:\\.min)?\\.js", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "bootstrap", "name": "Bootstrap", "category": "css-framework",
+      "cpe": [["getbootstrap", "bootstrap"], ["twitter", "bootstrap"]],
+      "rules": [
+        {"source": "dom", "regex": "global:bootstrap\\.(?:version|Tooltip\\.VERSION)={V}", "weight": 0.95},
+        {"source": "script", "regex": "bootstrap@{V}", "weight": 0.85},
+        {"source": "script", "regex": "/bootstrap/{V}/", "weight": 0.85},
+        {"source": "script", "regex": "/bootstrap[-.]{V}(?:\\.bundle)?(?:\\.min)?\\.js", "weight": 0.85},
+        {"source": "script", "regex": "/bootstrap(?:\\.bundle)?(?:\\.min)?\\.js", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "angularjs", "name": "AngularJS", "category": "js-framework",
+      "cpe": [["angularjs", "angular.js"], ["angular", "angular.js"]],
+      "rules": [
+        {"source": "dom", "regex": "global:angular\\.version\\.full={V}", "weight": 0.95},
+        {"source": "script", "regex": "/angularjs/{V}/angular", "weight": 0.85},
+        {"source": "script", "regex": "/angular\\.js/{V}/", "weight": 0.85},
+        {"source": "script", "regex": "/angular(?:\\.min)?\\.js", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "angular", "name": "Angular", "category": "js-framework",
+      "cpe": [],
+      "rules": [
+        {"source": "dom", "regex": "attr:ng-version={V}", "weight": 0.95}
+      ]
+    },
+    {
+      "id": "react", "name": "React", "category": "js-framework",
+      "cpe": [["facebook", "react"]],
+      "rules": [
+        {"source": "dom", "regex": "global:React\\.version={V}", "weight": 0.95},
+        {"source": "script", "regex": "react@{V}", "weight": 0.85},
+        {"source": "script", "regex": "/react/{V}/", "weight": 0.85},
+        {"source": "script", "regex": "/react(?:-dom)?(?:\\.production)?(?:\\.min)?\\.js", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "vue", "name": "Vue.js", "category": "js-framework",
+      "cpe": [["vuejs", "vue"]],
+      "rules": [
+        {"source": "dom", "regex": "global:Vue\\.version={V}", "weight": 0.95},
+        {"source": "script", "regex": "vue@{V}", "weight": 0.85},
+        {"source": "script", "regex": "/vue/{V}/vue", "weight": 0.85},
+        {"source": "script", "regex": "/vue(?:\\.runtime)?(?:\\.global)?(?:\\.prod)?(?:\\.min)?\\.js", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "lodash", "name": "Lodash", "category": "js-library",
+      "cpe": [["lodash", "lodash"]],
+      "rules": [
+        {"source": "dom", "regex": "global:_\\.VERSION={V}", "weight": 0.9},
+        {"source": "script", "regex": "lodash@{V}", "weight": 0.85},
+        {"source": "script", "regex": "/lodash\\.js/{V}/", "weight": 0.85},
+        {"source": "script", "regex": "/lodash[-.]{V}(?:\\.min)?\\.js", "weight": 0.85},
+        {"source": "script", "regex": "/lodash(?:\\.min)?\\.js", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "momentjs", "name": "Moment.js", "category": "js-library",
+      "cpe": [["momentjs", "moment"]],
+      "rules": [
+        {"source": "script", "regex": "moment@{V}", "weight": 0.85},
+        {"source": "script", "regex": "/moment\\.js/{V}/", "weight": 0.85},
+        {"source": "script", "regex": "/moment[-.]{V}(?:\\.min)?\\.js", "weight": 0.85},
+        {"source": "script", "regex": "/moment(?:\\.min)?\\.js", "weight": 0.6}
+      ]
+    },
+    {
+      "id": "varnish", "name": "Varnish", "category": "cache",
+      "cpe": [],
+      "rules": [
+        {"source": "header", "name": "x-varnish", "regex": ".", "weight": 0.8},
+        {"source": "header", "name": "via", "regex": "\\bvarnish\\b", "weight": 0.8}
+      ]
+    },
+    {
+      "id": "cloudflare", "name": "Cloudflare", "category": "cdn",
+      "cpe": [],
+      "rules": [
+        {"source": "header", "name": "server", "regex": "^cloudflare$", "weight": 0.95},
+        {"source": "header", "name": "cf-ray", "regex": ".", "weight": 0.9}
+      ]
+    }
+  ]
+}

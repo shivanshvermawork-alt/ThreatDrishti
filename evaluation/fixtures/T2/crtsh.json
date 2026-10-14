@@ -1,0 +1,52 @@
+{
+  "_fixture": {
+    "synthetic": true,
+    "note": "synthetic fixture: hand-built in the real response format for the benchmark target; not recorded from any live system. Replace with `python -m app.recon record <target>` output if you want real data."
+  },
+  "response": [
+    {
+      "issuer_ca_id": 183267,
+      "issuer_name": "C=US, O=Let's Encrypt, CN=R3",
+      "common_name": "t2.staging.example.test",
+      "name_value": "t2.staging.example.test\nwww.t2.staging.example.test",
+      "id": 6500002000,
+      "entry_timestamp": "2026-01-02T12:00:00.123",
+      "not_before": "2026-01-02T11:00:00",
+      "not_after": "2026-04-02T10:59:59",
+      "serial_number": "03a1b2c3d4e5f6200000000000000000"
+    },
+    {
+      "issuer_ca_id": 183267,
+      "issuer_name": "C=US, O=Let's Encrypt, CN=R3",
+      "common_name": "*.t2.staging.example.test",
+      "name_value": "*.t2.staging.example.test\nt2.staging.example.test",
+      "id": 6500002111,
+      "entry_timestamp": "2026-02-03T12:00:00.123",
+      "not_before": "2026-02-03T11:00:00",
+      "not_after": "2026-05-03T10:59:59",
+      "serial_number": "03a1b2c3d4e5f6210000000000000000"
+    },
+    {
+      "issuer_ca_id": 183267,
+      "issuer_name": "C=US, O=Let's Encrypt, CN=R3",
+      "common_name": "t2.staging.example.test",
+      "name_value": "t2.staging.example.test\nassets.example-cdn.test",
+      "id": 6500002222,
+      "entry_timestamp": "2026-03-04T12:00:00.123",
+      "not_before": "2026-03-04T11:00:00",
+      "not_after": "2026-06-04T10:59:59",
+      "serial_number": "03a1b2c3d4e5f6220000000000000000"
+    },
+    {
+      "issuer_ca_id": 183267,
+      "issuer_name": "C=US, O=Let's Encrypt, CN=R3",
+      "common_name": "t2.staging.example.test",
+      "name_value": "t2.staging.example.test\nadmin@example.test",
+      "id": 6500002333,
+      "entry_timestamp": "2026-04-05T12:00:00.123",
+      "not_before": "2026-04-05T11:00:00",
+      "not_after": "2026-07-05T10:59:59",
+      "serial_number": "03a1b2c3d4e5f6230000000000000000"
+    }
+  ]
+}

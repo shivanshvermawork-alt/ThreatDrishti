@@ -15,10 +15,10 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from app.config import REPO_ROOT, Settings, get_settings
+from app.config import Settings, get_settings
 from app.db import create_db_engine, init_db
-
-DEFAULT_FIXTURES_DIR = REPO_ROOT / "evaluation" / "fixtures"
+from app.recon.fixtures import DEFAULT_FIXTURES_DIR
+from app.scope import ScopeValidator
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +29,8 @@ class ToolRuntime:
     fixtures_dir: Path = DEFAULT_FIXTURES_DIR
     fixture_target: str | None = None
     """Which evaluation/fixtures/<target>/ directory fixture-mode tools read."""
+    scope: ScopeValidator | None = None
+    """The project scope; tools use it to tag names as in_scope/out_of_scope."""
 
 
 _current: ContextVar[ToolRuntime | None] = ContextVar("tool_runtime", default=None)

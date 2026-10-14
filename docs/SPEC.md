@@ -76,8 +76,13 @@ Common to all tools:
   `brute`, `scan_ports`, `write`, `delete`, `shell`, `execute`, `payload`.
 - Any target in a tool's input (`scope_targets()`) must pass the scope validator **before** the
   handler runs.
-- Every output has `status` (`ok` | `not_implemented` | `error`) and an optional `message`. In Phase 1
-  all four return `status = "not_implemented"`.
+- Every output has `status` (`ok` | `not_implemented` | `error`), an optional `message`, and the
+  provenance fields `source` (where the data came from), `mode` (`local` = computed here,
+  `fixture` = read from a recorded/synthetic fixture, `live` = fetched from a third-party API) and
+  `fetched_at`.
+- Recon tools run in `RECON_MODE=fixture` (default, offline) or `live`. Fixture mode reads
+  `evaluation/fixtures/<target>/` and cannot touch the network; live mode goes through the egress
+  guard (section 8.1). No mode ever sends a packet to a target.
 
 ### Tool: `fingerprint_technologies`
 
@@ -85,10 +90,18 @@ Identify web technologies and versions from telemetry the browser already captur
 
 | | |
 |---|---|
-| **Input** | `url: str` - page URL (must be in scope). `headers: dict[str,str]` - sanitized response headers. `script_urls: list[str]`. `dom_markers: list[str]` - e.g. `meta[generator]=WordPress 6.4.2`. |
-| **Output** | `technologies: list[{ name: str, version: str\|null, category: str, cpe_candidate: str\|null, evidence: list[{ source: "header"\|"script"\|"dom", detail: str }] }]` |
-| **Reads** | Only its own input plus a bundled local signature file. |
-| **Network** | **Sends no packets to the target** - and no packets at all. Pure local computation over data already in memory. |
+| **Input** | `url: str` - page URL (must be in scope). `headers: dict[str,str]` - sanitized response headers. `script_urls: list[str]`. `dom_markers: list[str]` - `name=value` strings such as `meta[generator]=WordPress 6.4.2`, `global:jQuery.fn.jquery=3.4.1`, `footer=Apache Tomcat/9.0.30`. `cookie_names: list[str]` - names only, never values. |
+| **Output** | `technologies: list[{ id, name, version: str\|null, category, confidence, cpe_candidates: [{ vendor, product }], cpe_candidate: str\|null, evidence: [{ source: "header"\|"script"\|"dom"\|"cookie", detail, weight, rule_id, version }], notes }]`. |
+| **Reads** | Only its own input plus the bundled rule file `backend/app/tools/data/tech_rules.json` (our own rules, about 30 technologies). |
+| **Network** | **None at all.** Pure local computation (`mode = "local"`). |
+
+Rules: **no version in the evidence means no version in the output.** A version is reported only if
+a rule captured it, it has enough dot-separated parts (default 3, so `nginx/1.20` or a bare `10` is
+ignored) and the matcher's version parser can order it; conflicting versions of equal weight give
+no version. `confidence` is the noisy-OR of the weights of the *distinct* evidence items
+(`1 - prod(1 - w)`, capped at 0.99), so more evidence never lowers it. `cpe_candidates` is the
+ordered list of `(vendor, product)` pairs `nvd_cve_search` should try (nginx maps to both `f5:nginx`
+and `nginx:nginx`, section 5.9).
 
 ### Tool: `crt_sh_lookup`
 
@@ -97,20 +110,28 @@ List hostnames and certificates that Certificate Transparency logs have recorded
 | | |
 |---|---|
 | **Input** | `domain: str` - registrable domain or host (must be in scope). |
-| **Output** | `subdomains: list[str]` (de-duplicated, scope-filtered), `certificates: list[{ id: int, common_name: str, name_value: str, issuer: str, not_before: datetime, not_after: datetime }]`, `queried_at: datetime`. |
-| **Reads** | crt.sh public Certificate Transparency search (`https://crt.sh/`), via the approved client module `backend/app/clients/crtsh_client.py` (does not exist until Phase 2). |
-| **Network** | **Sends no packets to the target.** The only request goes to crt.sh; the target's domain appears solely as a search term. |
+| **Output** | `names: list[{ name, in_scope }]` (deduplicated concrete hostnames, each tagged with the project scope), `subdomains: list[str]` (the in-scope names), `wildcards: list[str]` (`*.example.com` entries, kept apart), `out_of_scope_count`, `certificates: list[{ id, common_name, name_value, issuer, not_before, not_after }]` (newest 200), `rows_skipped`, `names_dropped`, `queried_at`. |
+| **Reads** | crt.sh (`https://crt.sh/?q=%.<domain>&output=json`) via `backend/app/clients/crtsh_client.py` and the egress guard, or `crtsh.json` of the fixture target. Timeouts, exponential backoff, unparseable bodies count as failed tries. |
+| **Network** | **Sends no packets to the target.** The only request goes to crt.sh; the domain appears solely as a search term. |
+
+**Out-of-scope names are reported but never followed**: nothing in the system queries, fingerprints
+or contacts a name tagged `in_scope = false`. Emails, IPs and malformed names found in `name_value`
+are dropped and counted.
 
 ### Tool: `exposure_lookup`
 
-Report what Shodan or Censys have *already indexed* for a host. This is a database read, not a scan.
+Report what a third-party index has *already indexed* for an IP. This is a database read, not a scan.
 
 | | |
 |---|---|
-| **Input** | `host: str` - IP address or hostname (must be in scope). `provider: "shodan"\|"censys"\|"auto"` (default `auto`). |
-| **Output** | `ip: str\|null`, `provider: str`, `last_seen: datetime\|null`, `services: list[{ port: int, transport: "tcp"\|"udp", service: str\|null, product: str\|null, version: str\|null, cpe: str\|null }]`, `note: str\|null`. Provider-supplied vulnerability lists are **dropped** (they are not NVD-matched; see section 5). |
-| **Reads** | Shodan / Censys REST APIs via approved client modules `backend/app/clients/shodan_client.py` and `censys_client.py` (Phase 2). |
-| **Network** | **Sends no packets to the target.** Requests go only to the provider's API; the data describes what the provider saw earlier. |
+| **Input** | `host: str` - an IP literal taken from the telemetry (`remote_ip`); must be in scope. A hostname is answered with a note: **the backend never resolves DNS.** `provider: "internetdb"\|"shodan"\|"censys"\|"auto"` (default `auto` = InternetDB). |
+| **Output** | `ip`, `provider`, `indexed: bool`, `last_seen`, `ports`, `services: [{ port, transport, service, product, version, cpe, banner }]`, `products: [{ vendor, product, version, cpe }]`, `hostnames`, `tags`, `vulnerability_hints: [CVE id]`, `hints_label`, `third_party: true`, `note`. |
+| **Reads** | Default live source: Shodan InternetDB (`internetdb.shodan.io`, free, no key). Shodan (`api.shodan.io`, `SHODAN_API_KEY`) and Censys (`search.censys.io`, `CENSYS_API_ID` / `CENSYS_API_SECRET`) only when asked for and configured. Clients: `shodan_client.py`, `censys_client.py`. Or `exposure.json` of the fixture target. |
+| **Network** | **Sends no packets to the target.** Requests go only to the provider; private, loopback and other non-public addresses are never sent to a third party (no request is made). |
+
+Everything returned is third-party data. `vulnerability_hints` are the provider's own CVE claims:
+they are shown to the reviewer, labelled, and **never** used as a verdict or fed to the matcher,
+the gate or the confidence calculator (section 5).
 
 ### Tool: `nvd_cve_search`
 
@@ -183,7 +204,7 @@ Limits: 256 KiB per frame; idle connections are closed after 90 s (clients send 
 |------|-----------|---------|
 | `hello` | C -> S | `{ client: str, client_version: str, protocol_version: int }` |
 | `hello_ack` | S -> C | `{ server_version, protocol_version, session_id, project_id, heartbeat_interval_s, idle_timeout_s, server_time, tools: [str] }` |
-| `telemetry` | C -> S | `{ url: str, status_code?: int, headers?: {str:str}, script_urls?: [str], dom_markers?: [str], captured_at?: datetime }` |
+| `telemetry` | C -> S | `{ url: str, status_code?: int, headers?: {str:str}, script_urls?: [str], dom_markers?: [str], cookie_names?: [str], remote_ip?: str, captured_at?: datetime }` (`cookie_names` are names only; `remote_ip` is the server IP the browser connected to, e.g. from `chrome.webRequest`) |
 | `telemetry_ack` | S -> C | `{ ref_seq: int, audit_id: int }` - telemetry was in scope and written to the audit log. |
 | `agent_thought` | S -> C | `{ round: int, text: str }` (Phase 3) |
 | `tool_call` | S -> C | `{ call_id: str, round: int, tool: str, arguments: object }` (Phase 3) |
@@ -432,8 +453,10 @@ Notes:
 - Staging targets live on the loopback/private network and are listed in the project scope as CIDRs
   or `localhost`; no third-party system is ever a target.
 - Shodan/Censys do not index private staging hosts. How `exposure_lookup` is exercised for the
-  benchmark (recorded fixtures vs. a publicly indexed host the author owns) is an **open decision for
-  Phase 2**.
+  benchmark (recorded fixtures vs. a publicly indexed host the author owns) was **decided in
+  Phase 3**: benchmark runs use the synthetic fixtures in `evaluation/fixtures/<target>/` (Shodan InternetDB format, labelled
+  synthetic); live mode refuses private addresses by design, and `python -m app.recon record` lets
+  the author capture real crt.sh/InternetDB data for a public host.
 - Metrics: precision, recall and F1 of surfaced `cve_id`s vs. verified ground truth; hallucinated-CVE
   count (must be 0); rounds and tool calls per target; human approve/reject agreement.
 
@@ -458,6 +481,22 @@ Forbidden capabilities. None of these may exist anywhere in the backend or exten
 8. **No secrets in telemetry.** Cookies, `Set-Cookie`, `Authorization` and similar values are
    redacted before logging or LLM exposure.
 9. **No unaudited changes.** The audit log is append-only at the database level.
+
+### 8.1 Egress guard (Phase 3)
+
+All outbound HTTP goes through one wrapper, `backend/app/clients/egress.py`:
+
+- **Host allowlist**, exactly: `services.nvd.nist.gov`, `crt.sh`, `internetdb.shodan.io`,
+  `api.shodan.io`, `search.censys.io`. Any other host - an IP literal, a name taken from telemetry,
+  a redirect target, a subdomain of an allowed host - raises `EgressBlockedError` before a socket
+  opens. The check sits in the transport, so it also covers redirects and direct use of the
+  underlying client.
+- HTTPS only, default port only, no credentials in URLs, redirects never followed, timeouts and a
+  response size cap on every call, query strings never logged.
+- Only modules under `backend/app/clients/` may import an HTTP library, and only `egress.py` may
+  construct a client (tests enforce both).
+- The test suite blocks all non-loopback sockets and DNS by default (autouse fixture), so a test
+  that tries to reach the network fails loudly; mocks and fixtures are used instead.
 
 Enforcement layers: (a) tool registry refuses non-read-only or forbidden-verb tools and freezes
 after start-up; (b) scope validator runs before every tool call and on every telemetry message;

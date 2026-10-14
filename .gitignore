@@ -36,3 +36,4 @@ backend/tests/golden/.cache/
 # Raw NVD snapshots (large, regenerable with: python -m app.nvd sync --save-snapshot)
 data/nvd_snapshot/*.json
 data/nvd_snapshot/*.json.tmp
+backend/tests/.snapshot_cache/

@@ -1,0 +1,25 @@
+{
+  "_fixture": {
+    "synthetic": true,
+    "note": "synthetic fixture: hand-built in the real response format for the benchmark target; not recorded from any live system. Replace with `python -m app.recon record <target>` output if you want real data."
+  },
+  "payload": {
+    "url": "http://t3.staging.example.test:8080/",
+    "status_code": 404,
+    "headers": {
+      "content-type": "text/html;charset=utf-8",
+      "content-language": "en",
+      "set-cookie": "[REDACTED]"
+    },
+    "script_urls": [],
+    "dom_markers": [
+      "title=HTTP Status 404 \u2013 Not Found",
+      "footer=Apache Tomcat/9.0.30"
+    ],
+    "cookie_names": [
+      "JSESSIONID"
+    ],
+    "remote_ip": "10.20.0.13",
+    "captured_at": "2026-10-14T09:30:00+00:00"
+  }
+}

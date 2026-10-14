@@ -77,6 +77,7 @@ HTTP_BARE_ONLY = frozenset({"urllib", "http"})
 # Each talks to one fixed, documented API host. None exists yet (Phase 2).
 APPROVED_HTTP_CLIENT_MODULES = frozenset(
     {
+        "clients/egress.py",  # the single guarded wrapper every client goes through (Phase 3)
         "clients/nvd_client.py",
         "clients/crtsh_client.py",
         "clients/shodan_client.py",
@@ -238,22 +239,43 @@ class TestSourceScan:
         report = "\n".join(f"  {path}: {v}" for path, found in violations.items() for v in found)
         assert not violations, f"safety contract violated:\n{report}"
 
-    def test_approved_http_client_list_is_exactly_the_documented_four(self) -> None:
+    def test_approved_http_client_list_is_exactly_the_documented_five(self) -> None:
         assert {
+            "clients/egress.py",
             "clients/nvd_client.py",
             "clients/crtsh_client.py",
             "clients/shodan_client.py",
             "clients/censys_client.py",
         } == APPROVED_HTTP_CLIENT_MODULES
 
-    def test_only_the_nvd_http_client_exists_so_far(self) -> None:
-        """Phase 2 adds clients one at a time. Extend this set in the change that adds each."""
+    def test_every_approved_client_exists_and_nothing_else_is_an_http_module(self) -> None:
         existing = {
             p.relative_to(BACKEND_APP).as_posix()
             for p in all_app_modules()
             if p.relative_to(BACKEND_APP).as_posix() in APPROVED_HTTP_CLIENT_MODULES
         }
-        assert existing == {"clients/nvd_client.py"}
+        assert existing == APPROVED_HTTP_CLIENT_MODULES
+
+    def test_no_module_outside_clients_imports_an_http_library(self) -> None:
+        """Phase 3 contract: HTTP libraries are importable only under backend/app/clients/."""
+        for path in all_app_modules():
+            relative = path.relative_to(BACKEND_APP).as_posix()
+            found = [v for v in scan_source(path.read_text(encoding="utf-8"), relative)
+                     if v.rule == "http-client-outside-approved-module"]  # fmt: skip
+            assert not found, f"{relative}: {found}"
+            if not relative.startswith("clients/"):
+                assert "httpx" not in path.read_text(encoding="utf-8").replace("httpx2", ""), (
+                    f"{relative} mentions httpx outside clients/"
+                )
+
+    def test_only_egress_constructs_an_http_client(self) -> None:
+        """Clients must go through EgressClient; only egress.py may build httpx.Client."""
+        for path in all_app_modules():
+            relative = path.relative_to(BACKEND_APP).as_posix()
+            if relative == "clients/egress.py":
+                continue
+            assert "httpx.Client(" not in path.read_text(encoding="utf-8"), relative
+            assert "httpx.AsyncClient(" not in path.read_text(encoding="utf-8"), relative
 
 
 # ---------------------------------------------------------------------------------------------

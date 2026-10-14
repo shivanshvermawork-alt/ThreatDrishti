@@ -27,6 +27,9 @@ pythonpath = ["backend"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers"
+markers = [
+    "allow_network: let this test open real network connections (none do; fixtures and mocks are used)",
+]
 filterwarnings = [
     "error::pytest.PytestUnraisableExceptionWarning",
     # Starlette 1.x nags that TestClient prefers `httpx2`; the project pins httpx on purpose.

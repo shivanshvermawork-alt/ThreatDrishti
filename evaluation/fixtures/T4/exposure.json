@@ -1,0 +1,20 @@
+{
+  "_fixture": {
+    "synthetic": true,
+    "note": "synthetic fixture: hand-built in the real response format for the benchmark target; not recorded from any live system. Replace with `python -m app.recon record <target>` output if you want real data."
+  },
+  "response": {
+    "cpes": [],
+    "hostnames": [
+      "t4.staging.example.test"
+    ],
+    "ip": "10.20.0.14",
+    "ports": [
+      80
+    ],
+    "tags": [],
+    "vulns": [
+      "CVE-2099-0002"
+    ]
+  }
+}

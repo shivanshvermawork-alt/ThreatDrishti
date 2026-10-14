@@ -11,8 +11,9 @@ Facts from the NVD developer docs (checked 2026-10-14):
   * rate limit  5 requests / rolling 30 s without a key, 50 with one; NVD recommends sleeping
     about 6 s between requests. We stay below that: 6.5 s without a key, 1.0 s with one.
 
-The host is fixed. Redirects are not followed, so a response cannot move the key elsewhere. The key
-is only ever placed in the request header: it is never logged and never put in an error message.
+The host is fixed and enforced by ``app.clients.egress`` (allowlist, https only, no redirects), so a
+response cannot move the key elsewhere. The key is only ever placed in the request header: it is
+never logged and never put in an error message.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from typing import Any
 
 import httpx
 
+from app.clients.egress import EgressClient, EgressTransportError
 from app.grounding.cpe_matcher import escape_cpe_component
 
 logger = logging.getLogger("threatdrishti.nvd")
@@ -74,12 +76,7 @@ class NvdClient:
         headers = {"Accept": "application/json", "User-Agent": "ThreatDrishtiAI-nvd-sync/0.2"}
         if api_key:
             headers["apiKey"] = api_key
-        self._http = httpx.Client(
-            headers=headers,
-            timeout=_TIMEOUT,
-            follow_redirects=False,
-            transport=transport,
-        )
+        self._http = EgressClient(headers=headers, timeout=_TIMEOUT, transport=transport)
         self._min_interval = (
             min_interval_s
             if min_interval_s is not None
@@ -133,8 +130,8 @@ class NvdClient:
             self._throttle()
             try:
                 response = self._http.get(NVD_API_URL, params=params)
-            except httpx.TransportError as exc:  # timeouts, connection resets, DNS...
-                last_problem = f"network error ({type(exc).__name__})"
+            except EgressTransportError as exc:  # timeouts, connection resets, DNS...
+                last_problem = str(exc)
                 delay = min(BACKOFF_BASE_S * 2**attempt, BACKOFF_MAX_S)
             else:
                 if response.status_code == httpx.codes.OK:

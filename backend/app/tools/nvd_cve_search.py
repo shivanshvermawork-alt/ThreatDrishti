@@ -72,7 +72,6 @@ class NvdSearchOutput(ToolOutput):
     product_in_database: bool = False
     source: Literal["nvd_local"] = SOURCE
     nvd_data_as_of: datetime | None = None
-    queried_at: datetime | None = None
 
 
 def to_match(hit: CveHit) -> CveMatch:
@@ -137,7 +136,8 @@ async def nvd_cve_search(args: NvdSearchInput) -> NvdSearchOutput:
         uncomparable_candidates=result.uncomparable_count,
         product_in_database=result.product_in_database,
         nvd_data_as_of=result.nvd_data_as_of,
-        queried_at=now,
+        mode="local",
+        fetched_at=now,
     )
 
 

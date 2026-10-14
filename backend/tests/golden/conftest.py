@@ -6,23 +6,18 @@ is needed afterwards: these tests start running by themselves.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from app.db import create_db_engine, init_db
 from app.models import NvdSyncState
-from app.nvd.snapshot import DEFAULT_SNAPSHOT_DIR, list_snapshot_files
-from app.nvd.sync import load_snapshots
 
 HERE = Path(__file__).parent
-CACHE_DIR = HERE / ".cache"
 SKIP_MESSAGE = (
     "no NVD snapshot in data/nvd_snapshot/ - run: "
     "cd backend; ..\\.venv\\Scripts\\python.exe -m app.nvd sync --save-snapshot"
@@ -33,40 +28,10 @@ def load_expected() -> dict[str, Any]:
     return json.loads((HERE / "expected_cves.json").read_text(encoding="utf-8"))
 
 
-def _snapshot_signature(files: list[Path]) -> str:
-    digest = hashlib.sha256(b"golden-cache-v1")
-    for path in files:
-        stat = path.stat()
-        digest.update(f"{path.name}:{stat.st_size}:{stat.st_mtime_ns}".encode())
-    return digest.hexdigest()[:16]
-
-
 @pytest.fixture(scope="session")
-def golden_engine() -> Iterator[Engine]:
-    """The snapshot loaded into a database. Cached on disk, keyed by the snapshot files' stats."""
-    files = list_snapshot_files(DEFAULT_SNAPSHOT_DIR)
-    if not files:
-        pytest.skip(SKIP_MESSAGE)
-    CACHE_DIR.mkdir(exist_ok=True)
-    path = CACHE_DIR / f"golden-{_snapshot_signature(files)}.db"
-    engine = create_db_engine(f"sqlite:///{path.as_posix()}")
-    init_db(engine)
-    if not path.exists() or path.stat().st_size < 4096 or not _is_loaded(engine):
-        results = load_snapshots(engine, DEFAULT_SNAPSHOT_DIR, log=lambda _m: None)
-        failed = [f"{r.vendor}:{r.product}: {r.note}" for r in results if not r.ok]
-        assert not failed, f"snapshot files failed to load: {failed}"
-    for stale in CACHE_DIR.glob("golden-*.db*"):
-        if not stale.name.startswith(path.name):
-            stale.unlink(missing_ok=True)
-    yield engine
-    engine.dispose()
-
-
-def _is_loaded(engine: Engine) -> bool:
-    with Session(engine) as session:
-        return session.get(NvdSyncState, ("apache", "http_server")) is not None or bool(
-            session.execute(select(NvdSyncState)).first()
-        )
+def golden_engine(snapshot_engine: Engine) -> Engine:
+    """The real NVD snapshot in a database (see tests/conftest.py); skips when absent."""
+    return snapshot_engine
 
 
 def require_product(engine: Engine, vendor: str, product: str) -> None:

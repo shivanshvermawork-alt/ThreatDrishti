@@ -10,18 +10,18 @@ Safety is enforced in code, not prompts: the agent has exactly four read-only to
 checked against a server-side scope, and a CVE can only be shown if a deterministic version-range
 match found it. Full design: [`docs/SPEC.md`](docs/SPEC.md).
 
-**Status: Phase 2 done** (see the Phase 2 section below). Spec, backend skeleton, local NVD mirror
-with a rule-based CPE version matcher and a real `nvd_cve_search` tool are working. Phases 3 and 4
-are described in their own sections as they land.
+**Status: Phase 3 done.** Spec, backend skeleton, local NVD mirror with a rule-based CPE version
+matcher, the real `nvd_cve_search` tool and the three passive recon tools (fingerprint, crt.sh,
+exposure, each with an offline fixture mode) are working. Each phase has its own section below.
 
 | Phase | Scope |
 |-------|-------|
 | 0 | Structure and written spec - done |
 | 1 | Working skeleton - done |
 | 2 | NVD sync + CVE matcher + `nvd_cve_search` - done |
-| 3 | ReAct agent loop with the LLM (Gemini or mock) |
-| 4 | Full extension: passive capture, scope handling, review cards |
-| 5 | Staging benchmark and evaluation |
+| 3 | Recon tools (fingerprint, crt.sh, exposure), egress guard, fixtures - done |
+| 4 | ReAct agent with the LLM (mock or Gemini), gate, review cards |
+| 5 | Staging benchmark, evaluation, REST authentication, extension integration |
 
 ## Prerequisites
 
@@ -140,6 +140,34 @@ vd_snapshot\` exists, the **golden tests** in
 the command to create it. Candidate CVE ids live in `golden\expected_cves.json` ("TO BE VERIFIED
 against NVD"); mismatches show up as xfail with the differences. After a run with a snapshot,
 `backend	ests\golden\golden_report.md` holds the results table.
+
+## Phase 3: passive recon tools
+
+Three tools that never send a packet to the target, each with an **offline fixture mode** (default)
+and a **live mode**:
+
+| Tool | What it does | Live source |
+|------|--------------|-------------|
+| `fingerprint_technologies` | Technologies and versions from headers, script URLs, `meta generator`, cookie names, DOM markers. No version in the evidence means no version in the output. | none (local rules in `backend/app/tools/data/tech_rules.json`) |
+| `crt_sh_lookup` | Names and certificates from Certificate Transparency; every name tagged `in_scope` / `out_of_scope`, out-of-scope names are reported but never followed. | crt.sh |
+| `exposure_lookup` | What Shodan InternetDB (free, no key), Shodan or Censys already indexed for an IP taken from the telemetry. No DNS resolution; private addresses are never sent out. Vulnerability hints are labelled third-party and never used as a verdict. | internetdb.shodan.io |
+
+Every outbound call goes through `backend/app/clients/egress.py`, which only allows
+`services.nvd.nist.gov`, `crt.sh`, `internetdb.shodan.io`, `api.shodan.io` and `search.censys.io`
+(HTTPS, no redirects). `RECON_MODE=fixture|live` in `.env` (default `fixture`) picks the mode; every
+tool result carries `source`, `mode` and `fetched_at`. The test suite blocks all non-loopback sockets
+by default.
+
+```powershell
+cd backend
+# Fixtures for the five benchmark targets live in evaluation\fixtures\T1 .. T5 (all synthetic)
+..\.venv\Scripts\python.exe -m app.recon list
+..\.venv\Scripts\python.exe -m app.recon fingerprint T1      # offline, no network
+
+# LIVE (the only command here that goes online): record real crt.sh and exposure data for a target.
+# It asks crt.sh and Shodan InternetDB only, never the target; the old files are kept as *.bak.
+..\.venv\Scripts\python.exe -m app.recon record T1 --domain your-public-host.example --ip 203.0.113.10
+```
 
 ## Layout
 

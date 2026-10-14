@@ -111,6 +111,12 @@ class TelemetryPayload(Strict):
     dom_markers: list[Annotated[str, StringConstraints(max_length=512)]] = Field(
         default_factory=list, max_length=200
     )
+    cookie_names: list[Annotated[str, StringConstraints(max_length=128)]] = Field(
+        default_factory=list, max_length=100
+    )
+    """Cookie NAMES only. Values are never sent (SPEC section 9.2)."""
+    remote_ip: Annotated[str, StringConstraints(max_length=64)] | None = None
+    """Server IP the browser connected to (webRequest ``ip``). The backend never resolves DNS."""
     captured_at: AwareDatetime | None = None
 
 

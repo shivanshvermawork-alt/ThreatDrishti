@@ -57,6 +57,11 @@
     const u = String(url);
     if (!u.startsWith("http://localhost:8000")) return realFetch(url, init);
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+    if (u.endsWith("/api/pair/redeem")) {
+      const code = JSON.parse(init.body).code;
+      if (code === "ABCD2345") return json({ token: "device-token-preview-0123456789", token_type: "bearer", expires_at: new Date(Date.now() + 2.6e9).toISOString() });
+      return json({ detail: "That code is not right.", reason: "wrong", retry_after: 0 }, 401);
+    }
     if (u.endsWith("/api/session")) return json({ token: "t", token_type: "bearer", session_id: "preview-session", project_id: "default", expires_at: new Date(Date.now() + 1.8e6).toISOString(), ttl_seconds: 1800 });
     if (u.endsWith("/findings")) return json({ findings: params.has("empty") ? [] : cards });
     if (u.endsWith("/scope")) { const body = JSON.parse(init.body); return json({ id: "default", name: "Default", scope: { allowed_domains: body.allowed_domains, allowed_cidrs: body.allowed_cidrs }, created_at: new Date().toISOString() }); }

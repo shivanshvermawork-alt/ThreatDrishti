@@ -42,11 +42,13 @@
           <div class="meta"><dt>Project</dt><dd id="meta-project">&mdash;</dd></div>
         </dl>
 
-        <ul class="pills" aria-label="Safety guarantees">
-          <li class="pill">Read-only</li>
-          <li class="pill">Scope-enforced</li>
-          <li class="pill">Human-in-the-loop</li>
-        </ul>
+        <div class="strip-row">
+          <div id="summary-strip" class="summary-strip" aria-label="Summary of this session"></div>
+          <div class="seg" role="group" aria-label="Detail level">
+            <button id="view-simple" class="view-btn" type="button" aria-pressed="true" title="Plain-language summaries">Simple</button>
+            <button id="view-detailed" class="view-btn" type="button" aria-pressed="false" title="Matched rule, bounds, evidence and the agent's reasoning">Detailed</button>
+          </div>
+        </div>
       </header>
 
       <div id="halt-banner" class="halt-banner" role="alert" hidden>
@@ -61,11 +63,14 @@
         </button>
         <button class="tab" role="tab" type="button" data-tab="scope" aria-selected="false">Scope</button>
         <button class="tab" role="tab" type="button" data-tab="settings" aria-selected="false">Settings</button>
+        <button class="tab" role="tab" type="button" data-tab="help" aria-selected="false">Help</button>
       </nav>
 
       <main class="views">
         <!-- LIVE -->
         <section id="view-live" class="view" data-view="live">
+          <section id="wizard" class="card wizard" aria-labelledby="wizard-title" hidden></section>
+
           <div class="card meter-card" aria-labelledby="meter-title">
             <div class="card-head">
               <h2 id="meter-title">Confidence</h2>
@@ -124,6 +129,9 @@
           </div>
           <section id="top-risks" class="card top-risks" aria-label="Top risks" hidden></section>
           <p id="review-note" class="muted small"></p>
+          <div id="review-skeleton" class="skeleton-list" aria-hidden="true" hidden>
+            <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+          </div>
           <div id="review-groups" class="groups"></div>
         </section>
 
@@ -151,6 +159,15 @@
           <div class="card">
             <div class="card-head"><h2>Connection</h2><button id="reconnect" class="btn btn-ghost" type="button">Reconnect</button></div>
             <p id="status-detail" class="muted small">Starting up&hellip;</p>
+            <div class="pair-box">
+              <label class="field" for="pair-code"><span>Pairing code</span></label>
+              <div class="inline-form">
+                <input id="pair-code" class="input code-input" type="text" autocomplete="off" maxlength="12" placeholder="ABCD-2345" spellcheck="false" />
+                <button id="pair-btn" class="btn btn-primary" type="button">Pair</button>
+              </div>
+              <p class="muted small">Shown by <code>start.ps1</code> and at <code>http://localhost:8000/pair</code>. It works once and expires after a few minutes.</p>
+              <p id="pair-msg" class="form-error" role="alert" hidden></p>
+            </div>
             <form id="settings-form" class="form" autocomplete="off">
               <label class="field"><span>Backend URL</span>
                 <input id="set-backend" class="input" type="url" spellcheck="false" />
@@ -158,10 +175,13 @@
               <label class="field"><span>Project id</span>
                 <input id="set-project" class="input" type="text" spellcheck="false" />
               </label>
-              <label class="field"><span>Pairing token</span>
-                <input id="set-token" class="input" type="password" spellcheck="false" autocomplete="off" placeholder="contents of the .api_token file or API_TOKEN" />
-              </label>
-              <p class="muted small">The backend only accepts requests that carry this token. It is stored in this browser profile only.</p>
+              <details class="advanced">
+                <summary>Advanced: use a token instead of a pairing code</summary>
+                <label class="field"><span>Token</span>
+                  <input id="set-token" class="input" type="password" spellcheck="false" autocomplete="off" placeholder="API_TOKEN from .env, or the .api_token file" />
+                </label>
+                <p class="muted small">After pairing this holds a device token. The backend only accepts requests that carry a token. It is stored in this browser profile only.</p>
+              </details>
               <button class="btn btn-primary" type="submit">Save and reconnect</button>
               <p id="settings-msg" class="muted small" role="status"></p>
             </form>
@@ -174,6 +194,29 @@
             </dl>
             <h3 class="sub">Read-only tool whitelist</h3>
             <ul id="tool-list" class="chips" aria-label="Whitelisted tools"><li class="chip chip-empty">available after handshake</li></ul>
+          </div>
+        </section>
+
+        <!-- HELP -->
+        <section id="view-help" class="view" data-view="help" hidden>
+          <div class="card">
+            <div class="card-head"><h2>What this does</h2></div>
+            <ul class="plain-list">
+              <li><strong>Passive:</strong> it reads what your browser already received from sites you put in scope. It never sends anything to those sites.</li>
+              <li><strong>Read-only:</strong> the agent only looks things up (local NVD data, certificate logs, third-party indexes). It cannot change anything.</li>
+              <li><strong>You decide:</strong> a finding is only reported or exported after you approve it.</li>
+              <li><strong>It does not</strong> prove a site is exploitable. A match means the version is in a range NVD lists as affected; a distribution may already have patched it.</li>
+              <li><strong>Missing data</strong> (no KEV or EPSS entry, no fixed version) is shown as missing, never as "safe".</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Safety</h2></div>
+            <p class="muted small">Live status. These guards cannot be switched off from here.</p>
+            <ul id="safety-list" class="safety-list"></ul>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Keyboard</h2></div>
+            <p class="small">On the Review tab: <kbd>j</kbd> / <kbd>k</kbd> next / previous finding, <kbd>a</kbd> approve, <kbd>r</kbd> reject. <kbd>?</kbd> opens this page. The red button always works with the mouse or Enter.</p>
           </div>
         </section>
       </main>

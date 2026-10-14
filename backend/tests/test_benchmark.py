@@ -1004,9 +1004,19 @@ class TestPhase7Documents:
         assert "```mermaid" in text and "## Safety model" in text and "## Limitations" in text
 
     def test_the_scripts_do_not_read_secrets(self) -> None:
-        for name in ("demo_prep.ps1", "verify_all.ps1"):
-            text = (REPO / "scripts" / name).read_text(encoding="utf-8")
+        for path in (
+            REPO / "scripts" / "demo_prep.ps1",
+            REPO / "scripts" / "verify_all.ps1",
+            REPO / "start.ps1",
+            REPO / "stop.ps1",
+        ):
+            name = path.name
+            text = path.read_text(encoding="utf-8")
             code = "\n".join(
                 line for line in text.splitlines() if not line.lstrip().startswith(("#", "*", "."))
             )
-            assert "Get-Content" not in code, name
+            reads = re.search(
+                r"(Get-Content|Select-String|ReadAllText|Import-Clixml)[^\n]*(\.env\b|\.api_token)",
+                code,
+            )
+            assert reads is None, (name, reads and reads.group(0))

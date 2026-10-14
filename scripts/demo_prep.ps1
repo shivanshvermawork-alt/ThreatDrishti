@@ -62,8 +62,9 @@ Invoke-RestMethod -Method Put -Uri "http://127.0.0.1:8000/api/projects/default/s
 Write-Host ""
 Write-Host "READY. Backend mode: $($health.llm_provider) model, fixture recon. Next:" -ForegroundColor Green
 Write-Host "  1. chrome://extensions -> Load unpacked -> extension\dist   (run 'cd extension; npm run build' first if dist is missing)"
-Write-Host "  2. Open the ThreatDrishtiAI panel -> Settings -> paste this pairing token, Save and reconnect:"
+Write-Host "  2. Open the ThreatDrishtiAI panel -> Settings -> Advanced -> paste this token, Save and reconnect"
 Write-Host "       $Token" -ForegroundColor Yellow
+Write-Host "     (or use the pairing code shown in the backend window / at http://localhost:8000/pair)"
 Write-Host "  3. Scope tab -> add 'localhost' (Chrome asks for access to that site only)"
 Write-Host "  4. Open http://localhost:8081/ in a tab and watch the Live tab, then Review"
 Write-Host "  5. Follow docs\DEMO.md"

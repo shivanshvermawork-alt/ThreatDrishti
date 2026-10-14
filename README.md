@@ -61,8 +61,11 @@ powershell -ExecutionPolicy Bypass -File .\setup.ps1           # once: venv, dep
 cd backend; ..\.venv\Scripts\python.exe -m app.nvd load-snapshot; cd ..    # NVD data from data
 vd_snapshot (or run `sync`)
 cd extension; npm run build; cd ..                              # then load extension\dist in chrome://extensions
-powershell -ExecutionPolicy Bypass -File .\scripts\demo_prep.ps1   # backend in fixture mode + a demo page; prints the pairing token
+powershell -ExecutionPolicy Bypass -File .\start.ps1           # starts the backend and prints a pairing code
+# in the side panel: follow "Getting started" and type the code.  Stop later with .\stop.ps1
 ```
+
+For a self-contained demo (mock model, fixture recon, a demo page) use `scripts\demo_prep.ps1` instead of `start.ps1`.
 
 Then follow [`docs/DEMO.md`](docs/DEMO.md). To check everything at once:
 `powershell -ExecutionPolicy Bypass -File .\scriptserify_all.ps1`. Numbers: [`docs/RESULTS.md`](docs/RESULTS.md);

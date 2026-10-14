@@ -16,6 +16,9 @@ import {
   type StatusFilter,
 } from "./grouping";
 import type { GroundingView } from "./grounding";
+import { SEVERITY_ICON, type SafetyItem, type SummaryStrip } from "./chrome-ui";
+import { plainSummary } from "./plain";
+import type { WizardState } from "./wizard";
 import { barGeometry } from "./rangebar";
 import { EPSS_EXPLAINER, KEV_EXPLAINER, comparatorFor, riskBadges, topRisks, type SortMode } from "./risk";
 import { cardList, type AppState, type StreamItem } from "./store";
@@ -151,11 +154,15 @@ function streamItem(item: StreamItem): HTMLElement {
   return h("li", { class: "item", data: { kind: item.kind, status: item.status ?? "" } }, ...body);
 }
 
-export function renderStream(state: AppState, hideSystem: boolean): void {
+export function renderStream(state: AppState, hideSystem: boolean, simple = false): void {
   const list = byId("stream");
   const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
   clear(list);
-  const items = hideSystem ? state.stream.filter((i) => i.kind !== "system") : state.stream;
+  // Simple view hides the raw reasoning and tool arguments; Detailed shows everything.
+  const items = state.stream.filter(
+    (i) =>
+      !(hideSystem && i.kind === "system") && !(simple && (i.kind === "thought" || i.kind === "tool_call")),
+  );
   for (const item of items) list.appendChild(streamItem(item));
   byId("stream-empty").hidden = state.stream.length > 0;
   list.hidden = state.stream.length === 0;
@@ -195,6 +202,7 @@ export interface ReviewHandlers {
 }
 
 export interface ReviewUi {
+  detail: boolean; // Detailed view; false is the Simple view
   sort: SortMode;
   filter: StatusFilter;
   expanded: Set<string>; // severities whose full list is shown
@@ -367,18 +375,21 @@ export function reviewCard(card: ReviewCardPayload, ui: ReviewUi, busy: boolean,
 
   return h(
     "article",
-    { class: "rcard", data: { severity, status: card.status } },
+    {
+      class: "rcard",
+      data: { severity, status: card.status, finding: card.finding_id },
+      attrs: { tabindex: "0", "aria-label": `${card.cve_id ?? card.title}, ${severity} severity, ${card.status}` },
+    },
     h(
       "div",
       { class: "rcard-top" },
       cve,
-      h("span", { class: "sev-chip", text: severity, data: { severity } }),
+      h("span", { class: "sev-chip", text: `${SEVERITY_ICON[severity]} ${severity}`, data: { severity } }),
       h("span", { class: "cvss" }, h("small", { text: "CVSS" }), formatCvss(card.cvss_v3_score)),
     ),
     h("div", { class: "product", text: `${card.technology ?? "unknown"} ${card.version ?? ""}`.trim() }),
     renderRiskBadges(card),
-    facts,
-    renderRangeBar(card),
+    ...(ui.detail ? [facts, renderRangeBar(card)] : [simpleBody(card)]),
     h(
       "div",
       { class: "conf", title: "Confidence is computed from evidence by code, never by the model" },
@@ -386,8 +397,23 @@ export function reviewCard(card: ReviewCardPayload, ui: ReviewUi, busy: boolean,
       h("span", { text: `${percent}%` }),
       card.below_threshold ? h("span", { class: "chip", text: "below threshold", data: { tone: "warn" } }) : null,
     ),
-    more,
+    ui.detail ? more : null,
     actions,
+  );
+}
+
+/** Simple view: plain language, risk, fix. Built from stored fields (see plain.ts). */
+function simpleBody(card: ReviewCardPayload): HTMLElement {
+  const s = plainSummary(card);
+  return h(
+    "div",
+    { class: "simple" },
+    h("p", { class: "simple-headline", text: s.headline }),
+    h("p", { class: "simple-what", text: s.what }),
+    s.explanation ? h("p", { class: "simple-why", text: s.explanation }) : null,
+    s.risk ? h("p", { class: "simple-risk", text: `\u26A0 ${s.risk}` }) : null,
+    h("p", { class: "simple-fix" }, h("strong", { text: "Fix: " }), s.fix),
+    h("p", { class: "caveat", text: s.caveat }),
   );
 }
 
@@ -401,7 +427,7 @@ function groupSection(group: SeverityGroup, ui: ReviewUi, state: AppState, handl
     h(
       "div",
       { class: "group-head" },
-      h("span", { class: "sev-dot" }),
+      h("span", { class: "sev-icon", text: SEVERITY_ICON[group.severity], attrs: { "aria-hidden": "true" } }),
       h("h2", { text: group.severity }),
       h("span", { class: "chip", text: `${group.total}` }),
       group.rest.length ? h("span", { class: "muted small", text: expanded ? "all shown" : `top ${group.top.length} by ${ui.sort}` }) : null,
@@ -466,6 +492,101 @@ export function renderReview(state: AppState, ui: ReviewUi, handlers: ReviewHand
     return;
   }
   for (const group of groupBySeverity(visible, TOP_PER_GROUP, comparatorFor(ui.sort))) host.appendChild(groupSection(group, ui, state, handlers));
+}
+
+// ---------------------------------------------------------------------- summary, wizard, help
+
+export function renderSummaryStrip(strip: SummaryStrip): void {
+  const host = byId("summary-strip");
+  clear(host);
+  host.appendChild(h("span", { class: "sum-item", title: "Site", text: strip.site }));
+  host.appendChild(h("span", { class: "sum-item", text: `Rounds ${strip.rounds}` }));
+  host.appendChild(h("span", { class: "sum-item", text: `Confidence ${strip.confidence}` }));
+  const findings = h("span", { class: "sum-findings", attrs: { role: "list", "aria-label": "Findings by severity" } });
+  if (strip.findings.length === 0) findings.appendChild(h("span", { class: "sum-item muted", text: "No findings" }));
+  for (const f of strip.findings) {
+    findings.appendChild(
+      h("span", { class: "sum-sev", data: { severity: f.severity }, attrs: { role: "listitem" }, text: `${f.icon} ${f.label} ${f.count}` }),
+    );
+  }
+  host.appendChild(findings);
+  host.appendChild(h("span", { class: "sum-kill", data: { armed: String(strip.killSwitch.armed) }, text: `${strip.killSwitch.armed ? "\u25CF" : "\u25A0"} ${strip.killSwitch.text}` }));
+}
+
+export interface WizardHandlers {
+  onPair(code: string): void;
+  onAddScope(site: string): void;
+  onOpenTab(tab: string): void;
+  onDismiss(): void;
+}
+
+export function renderWizard(
+  wizard: WizardState,
+  handlers: WizardHandlers,
+  message: { text: string; tone: "bad" | "info" } | null,
+): void {
+  const host = byId("wizard");
+  clear(host);
+  host.hidden = !wizard.visible;
+  if (!wizard.visible) return;
+  host.appendChild(
+    h(
+      "div",
+      { class: "card-head" },
+      h("h2", { text: "Getting started", attrs: { id: "wizard-title" } }),
+      h("button", { class: "btn btn-ghost", type: "button", text: "Hide", title: "You can still find everything in the tabs", on: { click: handlers.onDismiss } }),
+    ),
+  );
+  host.appendChild(
+    h(
+      "ol",
+      { class: "wizard-steps", attrs: { "aria-label": `Setup progress: ${wizard.doneCount} of ${wizard.steps.length} done` } },
+      ...wizard.steps.map((step, index) =>
+        h(
+          "li",
+          { class: "wizard-step", data: { status: step.status }, attrs: step.status === "current" ? { "aria-current": "step" } : {} },
+          h("span", { class: "wizard-mark", text: step.status === "done" ? "\u2713" : String(index + 1), attrs: { "aria-hidden": "true" } }),
+          h("span", { class: "wizard-title", text: step.title }),
+          h("span", { class: "sr-only", text: ` (${step.status === "done" ? "done" : step.status === "current" ? "current step" : "later"})` }),
+        ),
+      ),
+    ),
+  );
+  const current = wizard.steps.find((s) => s.status === "current");
+  if (!current) return;
+  host.appendChild(h("p", { class: "wizard-hint", text: current.hint }));
+  if (current.id === "connect") {
+    const input = h("input", { class: "input code-input", type: "text", attrs: { id: "wiz-code", autocomplete: "off", inputmode: "text", maxlength: "12", placeholder: "ABCD-2345", spellcheck: "false", "aria-label": "Pairing code" } });
+    const submit = (): void => handlers.onPair(input.value);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+    host.appendChild(h("div", { class: "inline-form" }, input, h("button", { class: "btn btn-primary", type: "button", text: "Connect", on: { click: submit } })));
+  } else if (current.id === "scope") {
+    const input = h("input", { class: "input", type: "text", attrs: { id: "wiz-site", autocomplete: "off", placeholder: "example.com", spellcheck: "false", "aria-label": "Site to add" } });
+    const submit = (): void => handlers.onAddScope(input.value);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+    host.appendChild(h("div", { class: "inline-form" }, input, h("button", { class: "btn btn-primary", type: "button", text: "Add site", on: { click: submit } })));
+  } else if (current.id === "review") {
+    host.appendChild(h("button", { class: "btn btn-primary", type: "button", text: "Go to Review", on: { click: () => handlers.onOpenTab("review") } }));
+  }
+  if (message) host.appendChild(h("p", { class: "wizard-msg", data: { tone: message.tone }, text: message.text, attrs: { role: "alert" } }));
+}
+
+export function renderHelp(items: SafetyItem[]): void {
+  const host = byId("safety-list");
+  clear(host);
+  for (const item of items) {
+    host.appendChild(
+      h(
+        "li",
+        { class: "safety-item", data: { ok: String(item.ok) } },
+        h("details", {}, h("summary", {}, h("span", { class: "safety-mark", text: item.ok ? "\u2713" : "\u2715", attrs: { "aria-hidden": "true" } }), ` ${item.label}`), h("p", { class: "muted small", text: item.detail })),
+      ),
+    );
+  }
+}
+
+export function renderSkeleton(visible: boolean): void {
+  byId("review-skeleton").hidden = !visible;
 }
 
 // ---------------------------------------------------------------------- scope

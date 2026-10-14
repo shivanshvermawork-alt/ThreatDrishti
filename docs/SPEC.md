@@ -968,3 +968,47 @@ the numbers. Only a non-mock run with `--allow-live-llm` produces a `measured` s
 says so. The comparison figure (`fig_comparison.png`), `table_comparison`, the `{{DP.unguarded_*}}` / `{{DP.grounded_*}}`
 placeholders and the claims rows are generated from this block. Tests use a fake client for both arms
 (`backend/tests/test_compare.py`).
+
+### 13.4 Pairing codes (Item 4)
+
+Pasting a 43-character token is replaced by a short **one-time pairing code**; the Phase 5 static token stays as the advanced path.
+
+- The backend prints an 8-character code (alphabet without `0 O 1 I L`) in its console at start and shows it on `GET /pair`, a page for
+  the person at this machine: it requires a loopback client address and a loopback `Host` header (blocks DNS rebinding) and refuses any
+  request that carries an `Origin` header, and is sent with `no-store`, `X-Frame-Options: DENY` and `frame-ancestors 'none'`.
+- The code **expires after 5 minutes**, works **exactly once**, input is normalised (case, spaces, dashes), the comparison is constant-time,
+  attempts are rate-limited (10 per minute) and **5 wrong tries lock pairing out for 5 minutes** (even the correct code is refused, and the
+  locked code is dead; a new one is issued after the lockout). `PairingManager` is pure state with an injectable clock.
+- `POST /api/pair/redeem {code}` is the second public route. It answers only requests whose `Origin` is a configured extension origin
+  (`403` for pages, no Origin, other extensions), answers `401` with a reason (`wrong`, `expired`, `used`, `no_code`) or `429` with
+  `Retry-After` (`locked`, `rate_limited`), audits `pairing_failed` / `pairing_succeeded` (never the code) and returns a **device token**:
+  random, stored only as a SHA-256 hash with a 30-day expiry (`device_token` table). A device token is accepted like the static pairing
+  token (REST and `POST /api/session`), never as a session token. CORS is unchanged: extension origin only.
+- `PUBLIC_PATHS` is now `/health`, `/pair` and `/api/pair/redeem`; each has its own guard and tests (`test_pairing.py`); the route scan
+  still fails when any other route lacks authentication. `PAIRING_ENABLED=false` switches the feature off.
+
+### 13.5 Usability and look (Item 4)
+
+No guard was removed or made optional: pairing, scope, human approval and the kill switch work as before, and there is no control that turns
+one off.
+
+- **Setup wizard** (Live tab, `wizard.ts`): Connect, Add a site, Open the page, Review a finding. A step is only done when the real state says
+  so (a later step is never done while an earlier one is open); it can be hidden but hiding completes nothing. Plain-language errors for the
+  first minute ("The backend isn't running. Start it with start.ps1").
+- **`start.ps1` / `stop.ps1`** (repository root): check the venv and NVD data, detect a busy port and say who holds it and how to free it (or
+  that it is already ThreatDrishtiAI), start the backend, print the pairing code; `stop.ps1` only stops a process whose command line is our
+  backend. Neither reads `.env` or `.api_token`.
+- **Simple vs Detailed** (persisted): Simple shows a plain-language summary built **only from stored fields** with templates (product and
+  version, severity and CVSS, the first sentence of the NVD description, the fix line derived from the matched range, KEV status, a
+  distribution caveat), plus the model's own explanation only when it says more than the default sentence. Verdict, CVSS and fix never come
+  from model text. Detailed adds the matched rule, bounds, range bar, evidence, NVD date and the agent's reasoning in the stream.
+- **Summary strip** (site, rounds, confidence, findings by severity with icon and word, kill-switch state), severity shown as icon + text +
+  colour, loading skeletons, empty states, calm animation switched off under `prefers-reduced-motion`.
+- **Toolbar badge**: the panel writes the pending count to storage; the service worker shows it on the icon, with a distinct `OFF` state when
+  halted (`chrome.action` needs no permission; the manifest is unchanged, `<all_urls>` is still forbidden).
+- **Keyboard** (Review tab): `j`/`k` or arrows move between cards, `a` approves and `r` rejects the focused card only, never while typing, with
+  modifiers or on key repeat; `?` opens Help. **Help** tab: what the tool does and does not do, a live **Safety** list (read-only tools, scope,
+  human approval, kill switch) with a one-line explanation each, and the shortcuts.
+- Tests: wizard logic, error mapping, pairing-code normalisation, plain-language builder, badge and strip builders, shortcuts, the safety list,
+  and unit-testable accessibility basics (every control has a label, buttons have names, native controls only, theme tokens meet WCAG AA
+  contrast 4.5:1 in light and dark; two tokens were darkened because the test failed).

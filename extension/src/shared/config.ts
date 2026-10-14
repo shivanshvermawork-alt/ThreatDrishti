@@ -20,6 +20,9 @@ export const CLIENT_NAME = "threatdrishti-extension";
 export const SETTINGS_KEY = "settings";
 export const SCOPE_KEY = "scope";
 export const THEME_KEY = "theme";
+export const VIEW_KEY = "viewMode";
+export const WIZARD_KEY = "wizardDismissed";
+export const PENDING_KEY = "pendingCount";
 
 export interface StoredScope {
   domains: string[];

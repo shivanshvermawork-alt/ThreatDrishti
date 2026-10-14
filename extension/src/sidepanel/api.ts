@@ -73,6 +73,48 @@ async function errorMessage(response: Response): Promise<string> {
   return `The backend answered HTTP ${response.status}.`;
 }
 
+export interface PairResult {
+  token: string;
+  expires_at: string;
+}
+
+export class PairError extends Error {
+  constructor(
+    readonly status: number,
+    readonly reason: string | undefined,
+  ) {
+    super(`pairing failed (${status}${reason ? `, ${reason}` : ""})`);
+    this.name = "PairError";
+  }
+}
+
+/** Exchange the one-time code for a device token. No credentials yet; the browser adds the extension Origin. */
+export async function redeemPairing(backendUrl: string, code: string): Promise<PairResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await fetch(`${backendUrl}/api/pair/redeem`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ code }),
+      signal: controller.signal,
+    });
+    if (response.ok) return (await response.json()) as PairResult;
+    let reason: string | undefined;
+    try {
+      reason = ((await response.json()) as { reason?: string }).reason;
+    } catch {
+      // not JSON
+    }
+    throw new PairError(response.status, reason);
+  } catch (error) {
+    if (error instanceof PairError) throw error;
+    throw new PairError(0, undefined); // unreachable or timed out
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function createSession(settings: Settings): Promise<SessionResponse> {
   const response = await request(settings, "/api/session", {
     method: "POST",

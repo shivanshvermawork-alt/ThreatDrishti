@@ -14,7 +14,8 @@
 //    state is persisted (shared/killswitch.ts), so a worker restart cannot re-arm capture.
 
 import { CaptureController, type HeadersEvent, type ListenerPort, type RequestEvent } from "./capture/capture";
-import { SCOPE_KEY, loadScope, parseScope } from "./shared/config";
+import { PENDING_KEY, SCOPE_KEY, loadScope, parseScope } from "./shared/config";
+import { badgeFor } from "./sidepanel/chrome-ui";
 import { KILL_SWITCH_KEY, KillSwitch, chromeStateStore } from "./shared/killswitch";
 import type { RuntimeMessage } from "./shared/protocol";
 import type { RawHeader } from "./shared/redact";
@@ -113,6 +114,31 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const scope = changes[SCOPE_KEY];
   if (scope && controller.isArmed) controller.setScope(parseScope(scope.newValue).domains);
 });
+
+// ---------------------------------------------------------------------- toolbar badge
+
+/** Pending findings (written by the panel) or a distinct HALTED state, on the toolbar icon. */
+async function updateBadge(): Promise<void> {
+  try {
+    const stored = await chrome.storage.local.get(PENDING_KEY);
+    const pending = typeof stored[PENDING_KEY] === "number" ? (stored[PENDING_KEY] as number) : 0;
+    const badge = badgeFor(pending, killSwitch.isLoaded && killSwitch.isHalted());
+    await chrome.action.setBadgeText({ text: badge.text });
+    await chrome.action.setBadgeBackgroundColor({ color: badge.color });
+    await chrome.action.setBadgeTextColor({ color: "#ffffff" });
+    await chrome.action.setTitle({ title: badge.title });
+  } catch {
+    // the badge is cosmetic
+  }
+}
+
+killSwitch.subscribe(() => void updateBadge());
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && PENDING_KEY in changes) void updateBadge();
+});
+chrome.runtime.onStartup.addListener(() => void updateBadge());
+chrome.runtime.onInstalled.addListener(() => void updateBadge());
+void updateBadge();
 
 // ---------------------------------------------------------------------- reading the page
 

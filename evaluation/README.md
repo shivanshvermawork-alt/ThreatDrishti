@@ -22,7 +22,7 @@ report), `docker/` (compose file and static sites), `fixtures/` (synthetic recor
 [`docs/RESULTS.md`](../docs/RESULTS.md).
 
 <!-- BEGIN GENERATED: benchmark-results (python evaluation\run_benchmark.py docs) -->
-Results of the `fixture` run with the `mock` provider (2026-10-14T16:40:10 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
+Results of the `fixture` run with the `mock` provider (2026-10-14T17:46:50 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
 
 | Target | Image | Ground truth | Surfaced | TP | FP | of which unverifiable | FN | Precision | Recall | F1 | Named CVEs found |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

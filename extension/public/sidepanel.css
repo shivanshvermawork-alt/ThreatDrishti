@@ -427,3 +427,11 @@ details.more-info summary { cursor: pointer; color: var(--accent); font-weight: 
 .top-risks h2 { color: var(--bad); }
 .sort { display: inline-flex; align-items: center; gap: 6px; }
 .select { width: auto; padding: 4px 8px; }
+
+/* ------------------------------------------------------------------ grounding panel */
+.grounding { display: grid; gap: 6px; }
+.stamp { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.04em; color: var(--bad); }
+.mini-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.mini-table th, .mini-table td { padding: 4px 6px; text-align: right; border-bottom: 1px solid var(--border); }
+.mini-table th:first-child { text-align: left; font-weight: 600; }
+.mini-table thead th { color: var(--muted); font-weight: 600; font-size: 11px; }

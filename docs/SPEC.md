@@ -512,7 +512,7 @@ Shodan/Censys do not index private staging hosts, so exposure data comes from `e
 Latest committed results (generated; do not edit):
 
 <!-- BEGIN GENERATED: benchmark-results (python evaluation\run_benchmark.py docs) -->
-Results of the `fixture` run with the `mock` provider (2026-10-14T16:40:10 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
+Results of the `fixture` run with the `mock` provider (2026-10-14T17:46:50 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
 
 | Target | Image | Ground truth | Surfaced | TP | FP | of which unverifiable | FN | Precision | Recall | F1 | Named CVEs found |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -946,3 +946,25 @@ import `app.risk`.
 (CISA KEV)" badge with a warning icon and text, an EPSS indicator (mini meter plus text percentile), one-sentence tooltips
 (KEV lists flaws exploited in real attacks; EPSS is a probability estimate, not a verdict), and the sort control. The export
 carries `risk` (KEV and EPSS fields with dates) and a note that the data did not decide applicability.
+
+### 13.3 The grounded-vs-unguarded comparison (Item 3)
+
+`python evaluationun_benchmark.py --compare [--repeat N] [--provider gemini --allow-live-llm]` runs every target twice per
+repeat with the **same telemetry**: arm A (unguarded: the model alone, no tools, no gate, asked to list CVEs; this is the
+Phase 6 baseline mode, not a second implementation) and arm B (the full pipeline). Every CVE id arm A returns is classified
+against the local `cve` table and the matcher: **fabricated** (not in NVD), **inapplicable** (in NVD, the matcher says it does not
+cover the true version), **applicable** (confirmed). Per target and overall (micro-average over targets, per repeat) the
+`comparison` block of `results.json` holds, for each arm, the count of CVEs returned, the three rates (shares of the ids that
+arm returned), recall against the independent oracle, latency and reported token use, each as mean, min, max and standard
+deviation over the runs. Arm B's "inapplicable" is every surfaced CVE the oracle did not confirm (strict), which includes the
+unverifiable ones. `--compare` replaces the separate baseline call (no duplicate live requests); the block is also written to
+`evaluation/results/comparison-latest.json`, served by the authenticated `GET /api/comparison` and shown in the panel's
+"Why grounding matters" card with its date, provider, run count and "measured on N synthetic fixtures"; nothing there is a
+typed-in number.
+
+Stamping rules: with the `mock` provider the block's status is `pipeline test` and it carries the stamp "pipeline test, not a
+measurement of LLM behaviour" (also drawn on the figure and in the panel); the unguarded arm is `not measured` and absent from
+the numbers. Only a non-mock run with `--allow-live-llm` produces a `measured` status. Fixtures are synthetic and the label
+says so. The comparison figure (`fig_comparison.png`), `table_comparison`, the `{{DP.unguarded_*}}` / `{{DP.grounded_*}}`
+placeholders and the claims rows are generated from this block. Tests use a fake client for both arms
+(`backend/tests/test_compare.py`).

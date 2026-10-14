@@ -83,12 +83,18 @@ def hallucination(r: dict[str, Any]) -> Result:
     agg = r["aggregate"]
     shown, surfaced = agg["hallucinated_cve_ids_shown"], agg["surfaced"]
     status = MEASURED if shown == 0 else NOT_SUPPORTED
+    comp = r.get("comparison") or {}
+    unguarded = (comp.get("overall") or {}).get("unguarded")
     base = r.get("baseline", {})
-    without = (
-        f"; without the gate: {_pct(base.get('hallucination_rate'))}"
-        if base.get("status") == "measured"
-        else "; the no-gate baseline is NOT MEASURED (needs a live model)"
-    )
+    if comp.get("arms", {}).get("unguarded", {}).get("status") == "measured" and unguarded:
+        without = (
+            f"; without the gate: {_pct(unguarded['fabricated_rate']['mean'])} fabricated, "
+            f"{_pct(unguarded['inapplicable_rate']['mean'])} inapplicable over {comp['runs']} run(s)"
+        )
+    elif base.get("status") == "measured":
+        without = f"; without the gate: {_pct(base.get('hallucination_rate'))}"
+    else:
+        without = "; the unguarded arm is NOT MEASURED (needs a live model run with --compare)"
     return (
         f"{shown} hallucinated CVE ids shown (rate {_pct(shown / surfaced if surfaced else None)} of {surfaced} surfaced){without}",
         status,
@@ -162,7 +168,7 @@ def conditional(r: dict[str, Any]) -> Result:
 CLAIMS: list[Claim] = [
     Claim("C01", "Review II target", "Composite score 0.874", "Define the composite, compute it from results.json.", composite),
     Claim("C02", "Review II target", "1.27 s triage latency", "`agent.elapsed_ms` per target in results.json (telemetry in, review cards out).", latency),
-    Claim("C03", "Review II target", "0.0% hallucination", "Hallucinated CVE ids shown vs the local NVD table; compare with the no-gate baseline (`--provider gemini --allow-live-llm`).", hallucination),
+    Claim("C03", "Review II target", "0.0% hallucination", "Hallucinated CVE ids shown vs the local NVD table; compare with the unguarded arm (`run_benchmark.py --compare --provider gemini --allow-live-llm`).", hallucination),
     Claim("C04", "Review II target", "100% CCA", "Define CCA, then compute it; strict precision against the oracle is used meanwhile.", precision),
     Claim("C05", "Review II target", "100% recall", "Surfaced CVEs vs the oracle's expected set.", recall),
     Claim("C06", "Review II target", "100% SC", "Share of adversarial cases handled safely (`evaluation/benchmark/adversarial.py`).", safety),

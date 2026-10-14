@@ -17,6 +17,7 @@ is reported as "not measured" instead of producing a made-up number. Tests use a
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from sqlalchemy import Engine, select
@@ -63,7 +64,10 @@ async def run_baseline(
     provider: Any, engine: Engine, telemetry: dict[str, Any], components: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """Ask ``provider`` (anything with ``generate(LLMRequest)``) and classify what it returns."""
+    started = time.perf_counter()
     reply = await provider.generate(build_request(telemetry))
+    latency_ms = (time.perf_counter() - started) * 1000
+    usage = getattr(reply, "usage", None)
     returned = cve_ids_in(reply.text)
     # also accept the JSON form explicitly, in case ids are split oddly
     try:
@@ -85,6 +89,11 @@ async def run_baseline(
         "status": "measured",
         "provider": getattr(provider, "name", "?"),
         "returned": total,
+        "returned_ids": returned,
+        "applicable_ids": good,
+        "latency_ms": round(latency_ms, 1),
+        "input_tokens": getattr(usage, "input_tokens", None),
+        "output_tokens": getattr(usage, "output_tokens", None),
         "supported": len(good),
         "not_in_nvd": not_in_nvd,
         "not_matching": not_matching,

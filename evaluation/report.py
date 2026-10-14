@@ -28,7 +28,7 @@ import matplotlib  # noqa: E402
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from benchmark.report import fmt_ratio  # noqa: E402
+from benchmark.report import COMPARISON_HEADER, comparison_rows, fmt_ratio  # noqa: E402
 
 try:
     from . import claims  # noqa: E402
@@ -149,6 +149,8 @@ def tables(results: dict[str, Any]) -> dict[str, tuple[list[str], list[list[str]
             halluc,
         ),
     }
+    if results.get("comparison"):
+        out["table_comparison"] = (COMPARISON_HEADER, comparison_rows(results["comparison"]))
     adv = results.get("adversarial", {})
     if "cases" in adv:
         out["table_adversarial"] = (
@@ -330,6 +332,78 @@ def fig_hallucination(results: dict[str, Any], out: Path, name: str, commit: str
     return path
 
 
+def fig_comparison(results: dict[str, Any], out: Path, name: str, commit: str) -> Path:
+    """Fabricated / inapplicable / applicable shares for the two arms, and recall."""
+    comparison = results.get("comparison")
+    fig, ax = plt.subplots(figsize=(7, 4.2))
+    fig.subplots_adjust(top=0.86, bottom=0.14)
+    classes = ["fabricated", "inapplicable", "applicable"]
+    colors = ["#d9480f", "#b7791f", "#0f8a4f"]
+    labels = ["without gate\n(model alone)", "with gate\n(grounded)"]
+    if not comparison:
+        ax.text(
+            0.5,
+            0.5,
+            "no comparison in this run\n(use --compare)",
+            ha="center",
+            transform=ax.transAxes,
+        )
+    else:
+        for x, arm in enumerate(("unguarded", "grounded")):
+            data = comparison["overall"].get(arm)
+            if data is None:
+                ax.text(
+                    x,
+                    0.45,
+                    "not measured\n(needs a live model)",
+                    ha="center",
+                    fontsize=9,
+                    color="#555555",
+                )
+                continue
+            bottom = 0.0
+            for cls, color in zip(classes, colors, strict=True):
+                value = data[f"{cls}_rate"]["mean"] or 0.0
+                ax.bar(
+                    x,
+                    value,
+                    0.5,
+                    bottom=bottom,
+                    color=color,
+                    label=cls if x == 0 or arm == "grounded" else None,
+                )
+                if value:
+                    ax.text(
+                        x,
+                        bottom + value / 2,
+                        f"{value * 100:.0f}%",
+                        ha="center",
+                        va="center",
+                        fontsize=8,
+                        color="white",
+                    )
+                bottom += value
+        handles, names = ax.get_legend_handles_labels()
+        seen = dict(zip(names, handles, strict=True))
+        ax.legend(seen.values(), seen.keys(), fontsize=8, loc="upper right")
+        note = f"{comparison['fixtures']}, {comparison['runs']} run(s) per target"
+        ax.text(0.01, 0.01, note, fontsize=7, color="#555555", transform=ax.transAxes)
+    ax.set_xticks([0, 1], labels)
+    ax.set(
+        ylabel="share of the CVE ids each arm returned",
+        ylim=(0, 1.05),
+        title="Grounded vs unguarded",
+    )
+    path = out / "fig_comparison.png"
+    comp_stamp = (comparison or {}).get("stamp")
+    if comp_stamp and not is_mock(
+        results
+    ):  # a comparison stamped as a pipeline test inside a live run
+        fig.text(0.5, 0.965, comp_stamp.upper(), fontsize=8, color="#b3123f", ha="center", va="top")
+    finish(fig, path, results, name, commit)
+    return path
+
+
 # --------------------------------------------------------------------------- placeholders
 
 
@@ -365,6 +439,28 @@ def placeholders(results: dict[str, Any]) -> list[tuple[str, str, str]]:
         ("{{DP.safety_handled}}", "adversarial.handled_safely", str(adv.get("handled_safely", "not measured"))),
         ("{{DP.determinism}}", "determinism.identical", str(results["determinism"]["identical"] if results["determinism"]["identical"] is not None else "not measured")),
     ]  # fmt: skip
+    comp = results.get("comparison")
+    unguarded_measured = bool(comp) and comp["arms"]["unguarded"]["status"] == "measured"
+
+    def cmp_value(arm: str, metric: str, ratio: bool) -> str:
+        if not comp or (arm == "unguarded" and not unguarded_measured):
+            return "not measured"
+        block = comp["overall"][arm][metric]
+        return fmt_ratio(block["mean"]) if ratio else f"{block['mean']:.0f}"
+
+    rows += [
+        ("{{DP.compare_runs}}", "comparison.runs", str(comp["runs"]) if comp else "not measured"),
+        ("{{DP.compare_fixtures}}", "comparison.fixtures", comp["fixtures"] if comp else "not measured"),
+        ("{{DP.compare_provider}}", "comparison.provider", comp["provider"] if comp else "not measured"),
+        ("{{DP.unguarded_fabricated_rate}}", "comparison.overall.unguarded.fabricated_rate.mean", cmp_value("unguarded", "fabricated_rate", True)),
+        ("{{DP.unguarded_inapplicable_rate}}", "comparison.overall.unguarded.inapplicable_rate.mean", cmp_value("unguarded", "inapplicable_rate", True)),
+        ("{{DP.unguarded_applicable_rate}}", "comparison.overall.unguarded.applicable_rate.mean", cmp_value("unguarded", "applicable_rate", True)),
+        ("{{DP.unguarded_recall}}", "comparison.overall.unguarded.recall.mean", cmp_value("unguarded", "recall", True)),
+        ("{{DP.unguarded_latency_ms}}", "comparison.overall.unguarded.latency_ms.mean", cmp_value("unguarded", "latency_ms", False)),
+        ("{{DP.grounded_fabricated_rate}}", "comparison.overall.grounded.fabricated_rate.mean", cmp_value("grounded", "fabricated_rate", True)),
+        ("{{DP.grounded_applicable_rate}}", "comparison.overall.grounded.applicable_rate.mean", cmp_value("grounded", "applicable_rate", True)),
+        ("{{DP.grounded_recall}}", "comparison.overall.grounded.recall.mean", cmp_value("grounded", "recall", True)),
+    ]  # fmt: skip
     for target, entry in results["targets"].items():
         key = target.lower()
         rows += [
@@ -391,6 +487,7 @@ def generate(results_dir: Path, out: Path, docs: Path | None = None) -> list[Pat
         fig_metrics(results, out, name, commit),
         fig_latency(results, out, name, commit),
         fig_hallucination(results, out, name, commit),
+        fig_comparison(results, out, name, commit),
     ]
     for table_name, (header, rows) in tables(results).items():
         write_table(out, table_name, header, rows)

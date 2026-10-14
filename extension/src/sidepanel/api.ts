@@ -3,6 +3,7 @@
 
 import type { Settings } from "../shared/config";
 import type { ReviewCardPayload, SessionResponse } from "../shared/protocol";
+import type { ComparisonData } from "./grounding";
 
 const TIMEOUT_MS = 8_000;
 
@@ -105,6 +106,11 @@ export async function listFindings(settings: Settings): Promise<ReviewCardPayloa
   );
   const body = (await response.json()) as { findings?: ReviewCardPayload[] };
   return body.findings ?? [];
+}
+
+export async function getComparison(settings: Settings): Promise<ComparisonData> {
+  const response = await request(settings, "/api/comparison");
+  return (await response.json()) as ComparisonData;
 }
 
 export type ExportFormat = "markdown" | "json";

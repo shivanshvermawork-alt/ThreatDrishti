@@ -47,6 +47,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--targets", nargs="+", default=["T1", "T2", "T3", "T4", "T5"], metavar="T")
     parser.add_argument(
+        "--compare",
+        action="store_true",
+        help="grounded vs unguarded comparison (the unguarded arm needs --provider gemini --allow-live-llm)",
+    )
+    parser.add_argument(
         "--no-baseline", action="store_true", help="skip the no-tools, no-gate baseline"
     )
     parser.add_argument(
@@ -95,6 +100,7 @@ def command_run(args: argparse.Namespace) -> int:
         repeat=max(1, args.repeat),
         allow_live_llm=args.allow_live_llm,
         baseline=not args.no_baseline,
+        compare=args.compare,
         adversarial=not args.no_adversarial,
     )
     out_dir = args.out or runner.RESULTS_DIR / f"{args.source}-{args.provider}"
@@ -127,6 +133,10 @@ def command_run(args: argparse.Namespace) -> int:
                 print(f"warning: could not stop the containers: {exc}", file=sys.stderr)
 
     write_results(results, out_dir)
+    if results.get("comparison"):
+        (runner.RESULTS_DIR / "comparison-latest.json").write_text(
+            json.dumps(results["comparison"], indent=2) + chr(10), encoding="utf-8"
+        )
     agg = results["aggregate"]
     print(
         f"\nmicro precision {report.fmt_ratio(agg['precision'])}  recall {report.fmt_ratio(agg['recall'])}  "

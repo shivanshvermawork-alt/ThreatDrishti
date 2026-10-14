@@ -11,10 +11,11 @@ import {
 import { KILL_SWITCH_KEY, KillSwitch, chromeStateStore, type HaltState } from "../shared/killswitch";
 import type { Envelope, ReviewCardPayload, RuntimeMessage } from "../shared/protocol";
 import { addRule, originPatternsFor, removeRule } from "../shared/scope";
-import { ApiError, exportAdvisories, getProject, listFindings, putScope, type ExportFormat } from "./api";
+import { ApiError, exportAdvisories, getComparison, getProject, listFindings, putScope, type ExportFormat } from "./api";
 import { ReactStreamClient, type ConnectionStatus } from "./connection";
 import { byId, downloadBlob, toast } from "./dom";
 import type { StatusFilter } from "./grouping";
+import { groundingView } from "./grounding";
 import {
   applyEnvelope,
   applyHalt,
@@ -25,6 +26,7 @@ import {
   type AppState,
 } from "./store";
 import {
+  renderGrounding,
   renderHeader,
   renderMeter,
   renderReview,
@@ -100,6 +102,7 @@ const client = new ReactStreamClient(
 
 async function afterConnected(): Promise<void> {
   void restoreFindings();
+  void showGrounding();
   void syncScopeFromBackend();
   try {
     const reply = (await chrome.runtime.sendMessage({ type: "td.getBuffered" } satisfies RuntimeMessage)) as
@@ -108,6 +111,14 @@ async function afterConnected(): Promise<void> {
     for (const telemetry of reply?.telemetry ?? []) client.sendTelemetry(telemetry);
   } catch {
     // the service worker had nothing for us
+  }
+}
+
+async function showGrounding(): Promise<void> {
+  try {
+    renderGrounding(groundingView(await getComparison(settings)));
+  } catch {
+    renderGrounding(groundingView(null));
   }
 }
 

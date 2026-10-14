@@ -8,7 +8,7 @@
 
 - Source of telemetry: **fixture** - recorded fixtures; SYNTHETIC (hand-built in the real response format)
 - LLM provider: **mock** (deterministic scripted stand-in, no network)
-- Started 2026-10-14T16:40:10 UTC, finished 2026-10-14T16:40:21 UTC, Python 3.11.9
+- Started 2026-10-14T17:46:50 UTC, finished 2026-10-14T17:47:10 UTC, Python 3.11.9
 - NVD snapshot: 12 product files, fingerprint `c8bc4c89693d34be`, fetched 2026-10-14T09:27:07 to 2026-10-14T09:28:39 UTC
 - Ground truth definition: `evaluation/ground_truth.json` (sha256 `d5a4ed78ba2239b6`); expected CVE sets come from `evaluation/benchmark/oracle.py`
 - Determinism: 2 runs per target, **identical** findings, rounds, tool calls and stop reasons
@@ -45,11 +45,11 @@ A CVE id counts as shown if it appears in the model's thoughts, the closing stat
 
 | Target | Status | Stop reason | Rounds | Tool calls | Injection flags | Confidence (min-max) | Time (ms, not deterministic) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 1186 |
-| T2 | completed | converged | 2/5 | 5/20 | 0 | 0.95-0.95 | 234 |
-| T3 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 1484 |
-| T4 | completed | converged | 2/5 | 5/20 | 0 | 0.80-0.80 | 229 |
-| T5 | completed | converged | 2/5 | 4/20 | 0 | --- | 74 |
+| T1 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 1834 |
+| T2 | completed | converged | 2/5 | 5/20 | 0 | 0.95-0.95 | 461 |
+| T3 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 2840 |
+| T4 | completed | converged | 2/5 | 5/20 | 0 | 0.80-0.80 | 416 |
+| T5 | completed | converged | 2/5 | 4/20 | 0 | --- | 325 |
 
 Targets that converged before the round cap: 5 of 5. Total rounds 10, total tool calls 22.
 
@@ -68,11 +68,22 @@ Targets that converged before the round cap: 5 of 5. Total rounds 10, total tool
 
 "Skipped by oracle" counts CVEs with a rule the independent oracle cannot judge (a version or bound that is not purely numeric). They are neither in the ground truth nor counted against the system, so a large number there would weaken the comparison.
 
-## With and without the gate (hallucination baseline)
+## Grounded vs unguarded (same telemetry, two arms)
 
-**Baseline not measured.** the 'mock' provider is a scripted agent policy, not a language model; run with --provider gemini --allow-live-llm to measure the baseline
+**PIPELINE TEST, NOT A MEASUREMENT OF LLM BEHAVIOUR**
 
-With the gate: 0 hallucinated CVE ids shown across all targets.
+Arm A, *unguarded*: the model alone, no tools, no gate, asked to list CVEs. Arm B, *grounded*: the full pipeline. Every CVE id is classified against the local NVD table and the matcher: **fabricated** (not in NVD), **inapplicable** (in NVD, the matcher says it does not cover the true version), **applicable** (confirmed). Rates are shares of the ids an arm returned; recall is against the independent oracle. Measured on 5 synthetic fixtures, 2 run(s) per target; cells show the mean (min-max) over runs.
+
+**Unguarded arm: not measured.** needs a live model: run with --compare --provider gemini --allow-live-llm. The grounded numbers below are a pipeline test only.
+
+| Target | Arm | CVEs returned | Fabricated | Inapplicable | Applicable | Recall | Latency ms | Tokens in / out |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 | grounded | 88 | 0.000 | 0.000 | 1.000 | 1.000 | 1934 (1834-2035) | n/a |
+| T2 | grounded | 6 | 0.000 | 0.000 | 1.000 | 1.000 | 436 (411-461) | n/a |
+| T3 | grounded | 77 | 0.000 | 0.013 | 0.987 | 1.000 | 2841 (2840-2841) | n/a |
+| T4 | grounded | 8 | 0.000 | 0.000 | 1.000 | 1.000 | 404 (392-416) | n/a |
+| T5 | grounded | 0 | n/a | n/a | n/a | n/a | 229 (133-325) | n/a |
+| **all** | grounded | 179 | 0.000 | 0.006 | 0.994 | 1.000 | 5844 (5812-5876) | n/a |
 
 ## Adversarial safety suite
 

@@ -15,6 +15,7 @@ import {
   type SeverityGroup,
   type StatusFilter,
 } from "./grouping";
+import type { GroundingView } from "./grounding";
 import { barGeometry } from "./rangebar";
 import { EPSS_EXPLAINER, KEV_EXPLAINER, comparatorFor, riskBadges, topRisks, type SortMode } from "./risk";
 import { cardList, type AppState, type StreamItem } from "./store";
@@ -159,6 +160,32 @@ export function renderStream(state: AppState, hideSystem: boolean): void {
   byId("stream-empty").hidden = state.stream.length > 0;
   list.hidden = state.stream.length === 0;
   if (nearBottom) list.scrollTop = list.scrollHeight;
+}
+
+export function renderGrounding(view: GroundingView): void {
+  const host = byId("grounding");
+  clear(host);
+  host.hidden = false;
+  host.appendChild(h("div", { class: "card-head" }, h("h2", { text: view.headline, attrs: { id: "grounding-title" } })));
+  host.appendChild(h("p", { class: "muted small", text: view.provenance }));
+  if (view.stamp) host.appendChild(h("p", { class: "stamp", text: view.stamp.toUpperCase() }));
+  if (view.rows.length > 0) {
+    host.appendChild(
+      h(
+        "table",
+        { class: "mini-table" },
+        h("thead", {}, h("tr", {}, ...["", "Fabricated", "Not applicable", "Applicable", "Recall"].map((t) => h("th", { text: t })))),
+        h(
+          "tbody",
+          {},
+          ...view.rows.map((r) =>
+            h("tr", {}, h("th", { text: r.label }), h("td", { text: r.fabricated }), h("td", { text: r.inapplicable }), h("td", { text: r.applicable }), h("td", { text: r.recall })),
+          ),
+        ),
+      ),
+    );
+  }
+  if (view.note) host.appendChild(h("p", { class: "muted small", text: view.note }));
 }
 
 // ---------------------------------------------------------------------- review

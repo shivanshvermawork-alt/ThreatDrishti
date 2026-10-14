@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -22,7 +23,7 @@ from app.auth import (
     require_auth,
     resolve_api_token,
 )
-from app.config import Settings, get_settings
+from app.config import REPO_ROOT, Settings, get_settings
 from app.db import (
     create_audit_session,
     create_db_engine,
@@ -237,6 +238,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             project_id=project_id,
         )
         return _project_to_read(project)
+
+    @auth_router.get("/api/comparison")
+    async def latest_comparison() -> dict[str, Any]:
+        """The latest committed grounded-vs-unguarded comparison (from the benchmark runner)."""
+        path = REPO_ROOT / "evaluation" / "results" / "comparison-latest.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"status": "not available"}
+        return data if isinstance(data, dict) else {"status": "not available"}
 
     @auth_router.get("/api/projects/{project_id}/findings")
     async def list_project_findings(

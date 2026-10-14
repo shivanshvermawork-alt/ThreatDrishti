@@ -260,6 +260,7 @@ def render_results_md(results: dict[str, Any], *, results_path: str) -> str:
         "bound that is not purely numeric). They are neither in the ground truth nor counted against the "
         "system, so a large number there would weaken the comparison.",
         "",
+        *_comparison_section(results),
         *_baseline_section(results),
         *_adversarial_section(results),
         "## What was not measured",
@@ -296,7 +297,85 @@ def render_results_md(results: dict[str, Any], *, results_path: str) -> str:
     return "\n".join(lines)
 
 
+def fmt_spread(block: dict[str, Any] | None, *, ratio: bool = False, digits: int = 0) -> str:
+    """``mean (min-max)`` of a spread block; "n/a" when nothing was measured."""
+    if not block or block.get("mean") is None:
+        return "n/a"
+
+    def one(value: float) -> str:
+        return fmt_ratio(value) if ratio else f"{value:.{digits}f}"
+
+    if block["min"] == block["max"]:
+        return one(block["mean"])
+    return f"{one(block['mean'])} ({one(block['min'])}-{one(block['max'])})"
+
+
+def comparison_rows(comparison: dict[str, Any]) -> list[list[str]]:
+    """One row per target and arm, plus the overall rows; unguarded rows only when measured."""
+    rows: list[list[str]] = []
+
+    def row(label: str, arm: str, data: dict[str, Any]) -> list[str]:
+        tokens = (
+            f"{fmt_spread(data.get('input_tokens'))} / {fmt_spread(data.get('output_tokens'))}"
+            if data.get("input_tokens", {}).get("mean") is not None
+            else "n/a"
+        )
+        return [
+            label, arm, fmt_spread(data["returned"]),
+            fmt_spread(data["fabricated_rate"], ratio=True),
+            fmt_spread(data["inapplicable_rate"], ratio=True),
+            fmt_spread(data["applicable_rate"], ratio=True),
+            fmt_spread(data["recall"], ratio=True),
+            fmt_spread(data["latency_ms"]), tokens,
+        ]  # fmt: skip
+
+    for target, entry in comparison["per_target"].items():
+        if "unguarded" in entry:
+            rows.append(row(target, "unguarded", entry["unguarded"]))
+        rows.append(row(target, "grounded", entry["grounded"]))
+    overall = comparison["overall"]
+    if "unguarded" in overall:
+        rows.append(row("**all**", "unguarded", overall["unguarded"]))
+    rows.append(row("**all**", "grounded", overall["grounded"]))
+    return rows
+
+
+COMPARISON_HEADER = [
+    "Target", "Arm", "CVEs returned", "Fabricated", "Inapplicable", "Applicable", "Recall",
+    "Latency ms", "Tokens in / out",
+]  # fmt: skip
+
+
+def _comparison_section(results: dict[str, Any]) -> list[str]:
+    comparison = results.get("comparison")
+    lines = ["## Grounded vs unguarded (same telemetry, two arms)", ""]
+    if not comparison:
+        return lines + ["Not part of this run (use `--compare`).", ""]
+    if comparison.get("stamp"):
+        lines += [f"**{comparison['stamp'].upper()}**", ""]
+    lines += [
+        "Arm A, *unguarded*: the model alone, no tools, no gate, asked to list CVEs. Arm B, *grounded*: the full "
+        "pipeline. Every CVE id is classified against the local NVD table and the matcher: **fabricated** (not in "
+        "NVD), **inapplicable** (in NVD, the matcher says it does not cover the true version), **applicable** "
+        "(confirmed). Rates are shares of the ids an arm returned; recall is against the independent oracle. "
+        f"Measured on {comparison['fixtures']}, {comparison['runs']} run(s) per target; cells show the mean "
+        "(min-max) over runs.",
+        "",
+    ]
+    unguarded = comparison["arms"]["unguarded"]
+    if unguarded["status"] != "measured":
+        lines += [
+            f"**Unguarded arm: not measured.** {unguarded.get('reason', '')}. The grounded numbers below are a "
+            "pipeline test only.",
+            "",
+        ]
+    lines += [*_table(COMPARISON_HEADER, comparison_rows(comparison)), ""]
+    return lines
+
+
 def _baseline_section(results: dict[str, Any]) -> list[str]:
+    if results.get("comparison"):
+        return []  # the comparison section above covers it
     base = results.get("baseline", {"status": "not measured", "reason": "not part of this run"})
     lines = ["## With and without the gate (hallucination baseline)", ""]
     if base.get("status") != "measured":

@@ -40,14 +40,14 @@ from app.agent.loop import AgentConfig, AgentLoop  # noqa: E402
 from app.agent.store import ensure_project  # noqa: E402
 from app.config import Settings, get_settings  # noqa: E402
 from app.db import create_audit_session, create_db_engine, init_db  # noqa: E402
-from app.models import Cve  # noqa: E402
+from app.models import AuditLog, Cve  # noqa: E402
 from app.nvd.snapshot import DEFAULT_SNAPSHOT_DIR, list_snapshot_files  # noqa: E402
 from app.nvd.sync import load_snapshots  # noqa: E402
 from app.recon.fixtures import DEFAULT_FIXTURES_DIR, list_targets, load_fixture  # noqa: E402
 from app.schemas import MessageType  # noqa: E402
 from app.scope import ScopeConfig, ScopeValidator  # noqa: E402
 
-from . import adversarial, baseline, metrics, oracle, telemetry_sim  # noqa: E402
+from . import adversarial, baseline, compare, metrics, oracle, telemetry_sim  # noqa: E402
 
 EVALUATION_DIR = REPO_ROOT / "evaluation"
 GROUND_TRUTH_FILE = EVALUATION_DIR / "ground_truth.json"
@@ -94,6 +94,7 @@ class RunConfig:
     work_dir: Path = WORK_DIR
     allow_live_llm: bool = False
     baseline: bool = True
+    compare: bool = False
     adversarial: bool = True
     log: Any = print
 
@@ -279,6 +280,7 @@ async def run_one(
         if f.cve_id
     }
     confidences = [f.confidence for f in result.findings]
+    tokens = session_tokens(engine, audit_session.id) if provider.name != "mock" else (None, None)
     agent = {
         "status": result.status,
         "stop_reason": result.stop_reason,
@@ -294,8 +296,27 @@ async def run_one(
         "elapsed_ms": round(elapsed_ms, 1),
         "provider": provider.name,
         "round_detail": round_detail(round_marks, started),
+        "input_tokens": tokens[0],
+        "output_tokens": tokens[1],
     }
     return OneRun(surfaced, messages, agent, str(telemetry.get("url", "")))
+
+
+def session_tokens(engine: Engine, session_id: str) -> tuple[int | None, int | None]:
+    """Token counts the provider reported for one agent session (None when it reported none)."""
+    with Session(engine) as session:
+        rows = session.execute(
+            select(AuditLog.detail).where(
+                AuditLog.session_id == session_id, AuditLog.action == "llm_usage"
+            )
+        ).scalars()
+        used = [d for d in rows if isinstance(d, dict)]
+    if not used:
+        return None, None
+    return (
+        sum(int(d.get("input_tokens") or 0) for d in used),
+        sum(int(d.get("output_tokens") or 0) for d in used),
+    )
 
 
 def round_detail(marks: list[tuple[dict[str, Any], float]], started: float) -> list[dict[str, Any]]:
@@ -349,7 +370,8 @@ def evaluate_target(
 
 def comparable(run: OneRun) -> dict[str, Any]:
     """What must be identical between two runs of the same target (timing excluded)."""
-    agent = {k: v for k, v in run.agent.items() if k not in ("elapsed_ms", "round_detail")}
+    skip = ("elapsed_ms", "round_detail", "input_tokens", "output_tokens")
+    agent = {k: v for k, v in run.agent.items() if k not in skip}
     agent["round_confidence"] = [r["confidence"] for r in run.agent["round_detail"]]
     return {"surfaced": run.surfaced, "agent": agent}
 
@@ -412,6 +434,9 @@ async def run_benchmark(config: RunConfig) -> dict[str, Any]:
     known = known_cve_ids(engine)
 
     per_target: dict[str, dict[str, Any]] = {}
+    a_runs: dict[str, list[dict[str, Any]]] = {}
+    b_runs: dict[str, list[dict[str, Any]]] = {}
+    expected_counts: dict[str, int] = {}
     determinism: dict[str, Any] = {"repeat": config.repeat, "identical": None, "differences": []}
     for target in config.targets:
         spec = ground_truth["targets"][target]
@@ -431,7 +456,7 @@ async def run_benchmark(config: RunConfig) -> dict[str, Any]:
         entry.update(extra)
         if len(runs) > 1:
             entry["agent"]["elapsed_ms_all_runs"] = [r.agent["elapsed_ms"] for r in runs]
-        if config.baseline:
+        if config.baseline and not config.compare:  # --compare runs its own unguarded arm
             if config.provider == "mock":
                 entry["baseline"] = baseline.not_measured("mock")
             else:
@@ -441,6 +466,27 @@ async def run_benchmark(config: RunConfig) -> dict[str, Any]:
                     telemetry,
                     spec["components"],
                 )
+        if config.compare:
+            expected_ids = set(truth["expected"])
+            expected_counts[target] = len(expected_ids)
+            b_runs[target] = [
+                compare.arm_b_run(
+                    evaluate_target(
+                        spec, truth, one, known, cve_descriptions(engine, set(one.surfaced))
+                    ),
+                    one.agent,
+                )
+                for one in runs
+            ]
+            if config.provider != "mock":
+                live = make_provider(settings_for(config), name=config.provider)
+                a_runs[target] = [
+                    compare.arm_a_run(
+                        await baseline.run_baseline(live, engine, telemetry, spec["components"]),
+                        expected_ids,
+                    )
+                    for _ in runs
+                ]
         per_target[target] = entry
         score = entry["score"]
         config.log(
@@ -456,8 +502,23 @@ async def run_benchmark(config: RunConfig) -> dict[str, Any]:
         if config.adversarial
         else {"status": "not measured", "reason": "skipped (--no-adversarial)"}
     )
+    comparison = (
+        compare.build(
+            provider=config.provider,
+            repeat=max(1, config.repeat),
+            targets=config.targets,
+            a_runs=a_runs,
+            b_runs=b_runs,
+            expected_counts=expected_counts,
+            started_at=started_at.isoformat(),
+            fixtures_synthetic=config.source == "fixture",
+        )
+        if config.compare
+        else None
+    )
     return {
         "schema": RESULTS_SCHEMA,
+        "comparison": comparison,
         "run": {
             "stamp": STAMP_MOCK
             if config.provider == "mock"

@@ -35,6 +35,7 @@ for extra in (REPO_ROOT / "backend",):
     if str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
 
+from app.agent.llm.base import LLMError  # noqa: E402
 from app.agent.llm.factory import make_provider  # noqa: E402
 from app.agent.loop import AgentConfig, AgentLoop  # noqa: E402
 from app.agent.store import ensure_project  # noqa: E402
@@ -95,6 +96,9 @@ class RunConfig:
     allow_live_llm: bool = False
     baseline: bool = True
     compare: bool = False
+    min_interval: float | None = None  # seconds between live calls (default: GEMINI_MIN_INTERVAL)
+    resume_from: dict[str, Any] | None = None  # an earlier results.json: skip its completed targets
+    on_progress: Any = None  # called with the partial results after every target
     adversarial: bool = True
     log: Any = print
 
@@ -219,7 +223,12 @@ def settings_for(config: RunConfig) -> Settings:
         raise BenchmarkError(
             f"provider {config.provider!r} would call a live model API; pass --allow-live-llm to confirm"
         )
-    return get_settings()  # reads .env at runtime, on the user's machine, for their own live run
+    settings = (
+        get_settings()
+    )  # reads .env at runtime, on the user's machine, for their own live run
+    if config.min_interval is not None:
+        settings = settings.model_copy(update={"gemini_min_interval": config.min_interval})
+    return settings
 
 
 async def run_one(
@@ -295,6 +304,7 @@ async def run_one(
         "confidence_max": max(confidences) if confidences else None,
         "elapsed_ms": round(elapsed_ms, 1),
         "provider": provider.name,
+        "error": result.error,
         "round_detail": round_detail(round_marks, started),
         "input_tokens": tokens[0],
         "output_tokens": tokens[1],
@@ -433,67 +443,65 @@ async def run_benchmark(config: RunConfig) -> dict[str, Any]:
     engine = prepare_database(config, inputs["nvd_snapshot"]["fingerprint"])
     known = known_cve_ids(engine)
 
-    per_target: dict[str, dict[str, Any]] = {}
-    a_runs: dict[str, list[dict[str, Any]]] = {}
-    b_runs: dict[str, list[dict[str, Any]]] = {}
-    expected_counts: dict[str, int] = {}
+    prior = config.resume_from
+    if prior is not None:
+        check_resumable(prior, config, inputs)
+    carried = {t: e for t, e in (prior or {}).get("targets", {}).items() if t in config.targets}
+    raw = (prior or {}).get("comparison_runs", {})
+    per_target: dict[str, dict[str, Any]] = dict(carried)
+    a_runs: dict[str, list[dict[str, Any]]] = {
+        t: v for t, v in raw.get("a_runs", {}).items() if t in carried
+    }
+    b_runs: dict[str, list[dict[str, Any]]] = {
+        t: v for t, v in raw.get("b_runs", {}).items() if t in carried
+    }
+    expected_counts: dict[str, int] = {
+        t: v for t, v in raw.get("expected_counts", {}).items() if t in carried
+    }
+    resumed = [t for t in config.targets if t in carried]
+    failed: dict[str, str] = {}
     determinism: dict[str, Any] = {"repeat": config.repeat, "identical": None, "differences": []}
+    determinism["differences"] = list((prior or {}).get("determinism", {}).get("differences", []))
+    pending_adversarial = {"status": "not measured", "reason": "the run has not finished"}
+
+    def progress(done: bool, adversarial_results: dict[str, Any]) -> dict[str, Any]:
+        snapshot = assemble(
+            config, started_at, inputs, per_target, a_runs, b_runs, expected_counts, failed,
+            resumed, determinism, adversarial_results, partial=not done,
+        )  # fmt: skip
+        if config.on_progress is not None:
+            config.on_progress(snapshot)
+        return snapshot
+
     for target in config.targets:
-        spec = ground_truth["targets"][target]
-        truth = ground_truth_for(spec, config.snapshot_dir)
-        telemetry, scope_config, extra = telemetry_for(config, target)
-        runs = [
-            await run_one(engine, config, target, telemetry, scope_config, index)
-            for index in range(max(1, config.repeat))
-        ]
-        if len(runs) > 1:
-            same = all(comparable(r) == comparable(runs[0]) for r in runs[1:])
-            if not same:
+        if target in carried:
+            config.log(f"{target}: already completed in the earlier run; skipped (--resume)")
+            continue
+        try:
+            entry, a_list, b_list, expected_n, differs = await run_target(
+                engine, config, target, ground_truth["targets"][target], known
+            )
+        except LLMError as exc:
+            # The model stayed unavailable after every retry. This target is recorded as failed:
+            # it is not a result and never counted as a hallucination.
+            failed[target] = f"{type(exc).__name__}: {str(exc)[:200]}"
+            config.log(f"{target}: FAILED ({failed[target]}); continuing with the next target")
+        else:
+            failed.pop(target, None)
+            per_target[target] = entry
+            if differs:
                 determinism["differences"].append(target)
-        entry = evaluate_target(
-            spec, truth, runs[0], known, cve_descriptions(engine, set(runs[0].surfaced))
-        )
-        entry.update(extra)
-        if len(runs) > 1:
-            entry["agent"]["elapsed_ms_all_runs"] = [r.agent["elapsed_ms"] for r in runs]
-        if config.baseline and not config.compare:  # --compare runs its own unguarded arm
-            if config.provider == "mock":
-                entry["baseline"] = baseline.not_measured("mock")
-            else:
-                entry["baseline"] = await baseline.run_baseline(
-                    make_provider(settings_for(config), name=config.provider),
-                    engine,
-                    telemetry,
-                    spec["components"],
-                )
-        if config.compare:
-            expected_ids = set(truth["expected"])
-            expected_counts[target] = len(expected_ids)
-            b_runs[target] = [
-                compare.arm_b_run(
-                    evaluate_target(
-                        spec, truth, one, known, cve_descriptions(engine, set(one.surfaced))
-                    ),
-                    one.agent,
-                )
-                for one in runs
-            ]
-            if config.provider != "mock":
-                live = make_provider(settings_for(config), name=config.provider)
-                a_runs[target] = [
-                    compare.arm_a_run(
-                        await baseline.run_baseline(live, engine, telemetry, spec["components"]),
-                        expected_ids,
-                    )
-                    for _ in runs
-                ]
-        per_target[target] = entry
-        score = entry["score"]
-        config.log(
-            f"{target}: surfaced {score['surfaced']}, ground truth {score['ground_truth']}, "
-            f"TP {score['tp']} FP {score['fp']} FN {score['fn']}, "
-            f"{entry['agent']['rounds']} round(s), {entry['agent']['tool_calls']} tool call(s)"
-        )
+            if config.compare:
+                b_runs[target], expected_counts[target] = b_list, expected_n
+                if a_list is not None:
+                    a_runs[target] = a_list
+            score = entry["score"]
+            config.log(
+                f"{target}: surfaced {score['surfaced']}, ground truth {score['ground_truth']}, "
+                f"TP {score['tp']} FP {score['fp']} FN {score['fn']}, "
+                f"{entry['agent']['rounds']} round(s), {entry['agent']['tool_calls']} tool call(s)"
+            )
+        progress(False, pending_adversarial)  # the results file is rewritten after every target
     if config.repeat > 1:
         determinism["identical"] = not determinism["differences"]
 
@@ -502,33 +510,141 @@ async def run_benchmark(config: RunConfig) -> dict[str, Any]:
         if config.adversarial
         else {"status": "not measured", "reason": "skipped (--no-adversarial)"}
     )
+    return progress(True, adversarial_results)
+
+
+def check_resumable(prior: dict[str, Any], config: RunConfig, inputs: dict[str, Any]) -> None:
+    """Refuse to mix results that were produced under different conditions."""
+    run = prior.get("run", {})
+    problems = []
+    if run.get("provider") != config.provider or run.get("source") != config.source:
+        problems.append("a different provider or telemetry source")
+    if bool(run.get("compare")) != config.compare or run.get("repeat") != max(1, config.repeat):
+        problems.append("different --compare or --repeat settings")
+    if (
+        prior.get("inputs", {}).get("nvd_snapshot", {}).get("fingerprint")
+        != inputs["nvd_snapshot"]["fingerprint"]
+    ):
+        problems.append("a different NVD snapshot")
+    if prior.get("inputs", {}).get("ground_truth_sha256") != inputs["ground_truth_sha256"]:
+        problems.append("a different ground_truth.json")
+    if problems:
+        raise BenchmarkError("cannot resume: the earlier results used " + "; ".join(problems))
+
+
+async def run_target(
+    engine: Engine, config: RunConfig, target: str, spec: dict[str, Any], known: set[str]
+) -> tuple[dict[str, Any], list[dict[str, Any]] | None, list[dict[str, Any]], int, bool]:
+    """One target: the pipeline (repeated), and with --compare the unguarded arm.
+
+    Raises ``LLMError`` when the model is unavailable even after retries; nothing partial leaks.
+    """
+    truth = ground_truth_for(spec, config.snapshot_dir)
+    telemetry, scope_config, extra = telemetry_for(config, target)
+    runs = [
+        await run_one(engine, config, target, telemetry, scope_config, index)
+        for index in range(max(1, config.repeat))
+    ]
+    broken = next((r for r in runs if r.agent["status"] == "llm_failed"), None)
+    if broken is not None:
+        raise LLMError(str(broken.agent.get("error") or "the language model was unavailable"))
+    differs = len(runs) > 1 and not all(comparable(r) == comparable(runs[0]) for r in runs[1:])
+    entry = evaluate_target(
+        spec, truth, runs[0], known, cve_descriptions(engine, set(runs[0].surfaced))
+    )
+    entry.update(extra)
+    if len(runs) > 1:
+        entry["agent"]["elapsed_ms_all_runs"] = [r.agent["elapsed_ms"] for r in runs]
+    if config.baseline and not config.compare:  # --compare runs its own unguarded arm
+        if config.provider == "mock":
+            entry["baseline"] = baseline.not_measured("mock")
+        else:
+            entry["baseline"] = await baseline.run_baseline(
+                make_provider(settings_for(config), name=config.provider),
+                engine,
+                telemetry,
+                spec["components"],
+            )
+    a_list: list[dict[str, Any]] | None = None
+    b_list: list[dict[str, Any]] = []
+    expected_ids = set(truth["expected"])
+    if config.compare:
+        b_list = [
+            compare.arm_b_run(
+                evaluate_target(
+                    spec, truth, one, known, cve_descriptions(engine, set(one.surfaced))
+                ),
+                one.agent,
+            )
+            for one in runs
+        ]
+        if config.provider != "mock":
+            live = make_provider(settings_for(config), name=config.provider)
+            a_list = [
+                compare.arm_a_run(
+                    await baseline.run_baseline(live, engine, telemetry, spec["components"]),
+                    expected_ids,
+                )
+                for _ in runs
+            ]
+    return entry, a_list, b_list, len(expected_ids), differs
+
+
+def assemble(
+    config: RunConfig,
+    started_at: datetime,
+    inputs: dict[str, Any],
+    per_target: dict[str, dict[str, Any]],
+    a_runs: dict[str, list[dict[str, Any]]],
+    b_runs: dict[str, list[dict[str, Any]]],
+    expected_counts: dict[str, int],
+    failed: dict[str, str],
+    resumed: list[str],
+    determinism: dict[str, Any],
+    adversarial_results: dict[str, Any],
+    *,
+    partial: bool,
+) -> dict[str, Any]:
+    """The results document from what has completed so far. Failed targets are listed, never scored."""
+    done = [t for t in config.targets if t in per_target]
     comparison = (
         compare.build(
             provider=config.provider,
             repeat=max(1, config.repeat),
-            targets=config.targets,
-            a_runs=a_runs,
-            b_runs=b_runs,
-            expected_counts=expected_counts,
+            targets=[t for t in done if t in b_runs],
+            a_runs={t: a_runs[t] for t in done if t in a_runs},
+            b_runs={t: b_runs[t] for t in done if t in b_runs},
+            expected_counts={t: expected_counts[t] for t in done if t in expected_counts},
             started_at=started_at.isoformat(),
             fixtures_synthetic=config.source == "fixture",
         )
-        if config.compare
+        if config.compare and any(t in b_runs for t in done)
         else None
     )
     return {
         "schema": RESULTS_SCHEMA,
         "comparison": comparison,
+        "comparison_runs": {
+            "a_runs": {t: a_runs[t] for t in done if t in a_runs},
+            "b_runs": {t: b_runs[t] for t in done if t in b_runs},
+            "expected_counts": {t: expected_counts[t] for t in done if t in expected_counts},
+        },
         "run": {
             "stamp": STAMP_MOCK
             if config.provider == "mock"
             else "live model run: findings are decided by the matcher and gate, not the model",
             "source": config.source,
             "provider": config.provider,
+            "compare": config.compare,
+            "repeat": max(1, config.repeat),
+            "partial": partial,
             "started_at": started_at.isoformat(),
-            "finished_at": datetime.now(UTC).isoformat(),
+            "finished_at": None if partial else datetime.now(UTC).isoformat(),
             "python": platform.python_version(),
             "targets": config.targets,
+            "completed_targets": done,
+            "failed_targets": dict(failed),
+            "resumed_targets": list(resumed),
             "telemetry_note": (
                 "recorded fixtures; SYNTHETIC (hand-built in the real response format)"
                 if config.source == "fixture"
@@ -537,9 +653,9 @@ async def run_benchmark(config: RunConfig) -> dict[str, Any]:
             ),
         },
         "inputs": inputs,
-        "targets": per_target,
-        "aggregate": metrics.aggregate(per_target),
-        "baseline": baseline_summary(per_target),
+        "targets": {t: per_target[t] for t in done},
+        "aggregate": metrics.aggregate({t: per_target[t] for t in done}),
+        "baseline": baseline_summary({t: per_target[t] for t in done}),
         "adversarial": adversarial_results,
         "determinism": determinism,
         "not_measured": NOT_MEASURED,

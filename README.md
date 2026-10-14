@@ -68,7 +68,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1           # starts the back
 For a self-contained demo (mock model, fixture recon, a demo page) use `scripts\demo_prep.ps1` instead of `start.ps1`.
 
 Then follow [`docs/DEMO.md`](docs/DEMO.md). To check everything at once:
-`powershell -ExecutionPolicy Bypass -File .\scriptserify_all.ps1`. Numbers: [`docs/RESULTS.md`](docs/RESULTS.md);
+`powershell -ExecutionPolicy Bypass -File .\scripts\verify_all.ps1`. Numbers: [`docs/RESULTS.md`](docs/RESULTS.md);
 every claim and its status: [`docs/CLAIMS_VS_EVIDENCE.md`](docs/CLAIMS_VS_EVIDENCE.md).
 
 ## Safety model
@@ -82,7 +82,7 @@ What the system **cannot** do, and the test that fails if that changes:
 | act on a host outside the scope | scope is checked on every telemetry message and every tool call, by the backend | `test_scope.py`, `test_phase5_flow.py` |
 | report a CVE the matcher does not support | findings are built from the database through the gate; model text is scrubbed | `test_agent_loop.py`, adversarial suite in `docs\RESULTS.md` |
 | let the model set confidence or approve a finding | confidence is computed; only a human `review_decision` changes a finding | `test_agent_basics.py`, `test_agent_ws.py` |
-| leak cookie values, tokens or custom headers | redaction and a header allow-list run in the browser | `extension	estsedact.test.ts`, `telemetry.test.ts` |
+| leak cookie values, tokens or custom headers | redaction and a header allow-list run in the browser | `extension	ests\redact.test.ts`, `telemetry.test.ts` |
 | block or change a request, or ask for all sites | observe-only listeners; no `webRequestBlocking`, no `<all_urls>`, no extra permission | `extension	ests\manifest.test.ts`, `test_extension_contract.py` |
 | export unapproved findings | the export query and builders only take `approved` | `test_phase5_flow.py` |
 | keep working after the kill switch | listeners removed, socket closed, state persisted | `killswitch.test.ts`, `capture.test.ts`, `test_phase5_flow.py` |
@@ -232,7 +232,7 @@ against NVD"); mismatches show up as xfail with the differences. After a run wit
 ```powershell
 cd backend
 ..\.venv\Scripts\python.exe -m app.nvd sync-risk --save-snapshot     # CISA KEV + EPSS for the CVEs in your local table
-..\.venv\Scripts\python.exe -m app.nvd load-risk-snapshot            # offline: from dataisk_snapshot```
+..\.venv\Scripts\python.exe -m app.nvd load-risk-snapshot            # offline: from data\risk_snapshot```
 
 Cards then show an "Actively exploited (CISA KEV)" badge and an EPSS indicator, and are ordered KEV first, then EPSS,
 then CVSS. This only orders and explains findings that already passed the matcher; it never adds or removes one, and
@@ -362,11 +362,16 @@ and browse a page that is in scope. The mock model drives the agent; no key is n
 ## Phases 6 and 7: benchmark, report assets, demo
 
 ```powershell
-.\.venv\Scripts\python.exe evaluationun_benchmark.py --repeat 2        # offline: fixtures + mock model -> evaluationesultsixture-mock
-.\.venv\Scripts\python.exe evaluationun_benchmark.py docs               # refresh docs\RESULTS.md and the generated blocks
-.\.venv\Scripts\python.exe -m evaluation.report evaluationesultsixture-mock   # figures, tables, claims, placeholders -> docseport_assets
-powershell -ExecutionPolicy Bypass -File .\scriptserify_all.ps1             # every check, one PASS/FAIL line each
+.\.venv\Scripts\python.exe evaluation\run_benchmark.py --repeat 2        # offline: fixtures + mock model -> evaluation\results\fixture-mock
+.\.venv\Scripts\python.exe evaluation\run_benchmark.py docs               # refresh docs\RESULTS.md and the generated blocks
+.\.venv\Scripts\python.exe -m evaluation.report evaluation\results\fixture-mock   # figures, tables, claims, placeholders -> docs\report_assets
+powershell -ExecutionPolicy Bypass -File .\scripts\verify_all.ps1             # every check, one PASS/FAIL line each
 ```
+
+A live run (`--provider gemini --allow-live-llm`) retries Gemini 429/500/503/timeouts up to 6 times with backoff and
+jitter (honouring the server's retry delay), keeps `GEMINI_MIN_INTERVAL` (default 4 s, or `--min-interval`) between
+calls, and rewrites `results.json` after every target. A target that still fails is recorded as `failed: <reason>`
+(never scored, never a hallucination) and the run continues; `--resume` re-runs only the targets that are not done.
 
 The benchmark scores what the agent surfaces against an independent oracle (raw NVD JSON), counts hallucinated CVE
 ids, runs an adversarial safety suite and, with a real model, a no-tools baseline. Mock runs are stamped "pipeline

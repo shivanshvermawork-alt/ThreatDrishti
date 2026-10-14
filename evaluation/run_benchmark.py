@@ -52,6 +52,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="grounded vs unguarded comparison (the unguarded arm needs --provider gemini --allow-live-llm)",
     )
     parser.add_argument(
+        "--min-interval",
+        type=float,
+        default=None,
+        metavar="SECONDS",
+        help="minimum seconds between live model calls (default GEMINI_MIN_INTERVAL, 4)",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="skip targets already completed in the existing results folder",
+    )
+    parser.add_argument(
         "--no-baseline", action="store_true", help="skip the no-tools, no-gate baseline"
     )
     parser.add_argument(
@@ -102,8 +114,17 @@ def command_run(args: argparse.Namespace) -> int:
         baseline=not args.no_baseline,
         compare=args.compare,
         adversarial=not args.no_adversarial,
+        min_interval=args.min_interval,
     )
     out_dir = args.out or runner.RESULTS_DIR / f"{args.source}-{args.provider}"
+    config.on_progress = lambda partial: write_results(partial, out_dir)  # after every target
+    if args.resume:
+        earlier = out_dir / "results.json"
+        if earlier.is_file():
+            config.resume_from = json.loads(earlier.read_text(encoding="utf-8"))
+            print(f"resuming from {earlier}")
+        else:
+            print(f"--resume: no earlier results at {earlier}; starting from the beginning")
     started_containers = False
     try:
         if args.source == "docker":
@@ -133,7 +154,7 @@ def command_run(args: argparse.Namespace) -> int:
                 print(f"warning: could not stop the containers: {exc}", file=sys.stderr)
 
     write_results(results, out_dir)
-    if results.get("comparison"):
+    if results.get("comparison") and not results["run"]["failed_targets"]:
         (runner.RESULTS_DIR / "comparison-latest.json").write_text(
             json.dumps(results["comparison"], indent=2) + chr(10), encoding="utf-8"
         )
@@ -143,6 +164,32 @@ def command_run(args: argparse.Namespace) -> int:
         f"F1 {report.fmt_ratio(agg['f1'])}  hallucinated ids shown: {agg['hallucinated_cve_ids_shown']}"
     )
     print(f"results written to {out_dir}")
+    return print_summary(results["run"])
+
+
+def print_summary(run: dict) -> int:
+    """Which targets completed, which were resumed, which failed; non-zero when any failed."""
+    failed = run["failed_targets"]
+    print(
+        f"\ntargets completed: {len(run['completed_targets'])} of {len(run['targets'])}"
+        + (
+            f" ({len(run['resumed_targets'])} carried over by --resume)"
+            if run["resumed_targets"]
+            else ""
+        )
+    )
+    for target in run["targets"]:
+        if target in failed:
+            print(f"  {target}: failed: {failed[target]}")
+        elif target in run["resumed_targets"]:
+            print(f"  {target}: completed (earlier run)")
+        else:
+            print(f"  {target}: completed")
+    if failed:
+        print(
+            "Failed targets are not scored and not counted as hallucinations; run again with --resume."
+        )
+        return 1
     return 0
 
 

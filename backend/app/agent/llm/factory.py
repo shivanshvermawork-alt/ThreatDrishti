@@ -22,6 +22,7 @@ def make_provider(
             settings.gemini_model,
             timeout_s=settings.gemini_timeout_seconds,
             max_retries=settings.gemini_max_retries,
+            min_interval=settings.gemini_min_interval,
             client=gemini_client,
         )
     raise ValueError(f"unknown LLM provider {chosen!r}; expected 'mock' or 'gemini'")

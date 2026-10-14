@@ -115,7 +115,7 @@ def render_results_md(results: dict[str, Any], *, results_path: str) -> str:
         f"- Source of telemetry: **{run['source']}** - {run['telemetry_note']}",
         f"- LLM provider: **{run['provider']}**"
         + (" (deterministic scripted stand-in, no network)" if run["provider"] == "mock" else ""),
-        f"- Started {run['started_at'][:19]} UTC, finished {run['finished_at'][:19]} UTC, Python {run['python']}",
+        f"- Started {run['started_at'][:19]} UTC, {finished_text(run)}, Python {run['python']}",
         f"- NVD snapshot: {len(snap['files'])} product files, fingerprint `{snap['fingerprint']}`"
         + (
             f", fetched {fetched[0][:19]} UTC"
@@ -144,6 +144,7 @@ def render_results_md(results: dict[str, Any], *, results_path: str) -> str:
         )
     lines += [
         "",
+        *_failed_section(results),
         "## Precision and recall of surfaced CVEs",
         "",
         "Ground truth = the CVEs NVD lists for the target's *observable* components (those whose version "
@@ -371,6 +372,27 @@ def _comparison_section(results: dict[str, Any]) -> list[str]:
         ]
     lines += [*_table(COMPARISON_HEADER, comparison_rows(comparison)), ""]
     return lines
+
+
+def finished_text(run: dict[str, Any]) -> str:
+    finished = run.get("finished_at")
+    return f"finished {finished[:19]} UTC" if finished else "not finished yet (partial results)"
+
+
+def _failed_section(results: dict[str, Any]) -> list[str]:
+    run = results["run"]
+    failed = run.get("failed_targets") or {}
+    if not failed and not run.get("partial"):
+        return []
+    lines = ["## Targets that did not complete", ""]
+    if run.get("partial"):
+        lines += ["**This results file is partial: the run has not finished.**", ""]
+    for target, reason in failed.items():
+        lines.append(f"- **{target}: failed**: {reason}. Not scored and not counted as a result.")
+    if failed:
+        lines.append("")
+        lines.append("Re-run with `--resume` to retry only the failed targets.")
+    return [*lines, ""]
 
 
 def _baseline_section(results: dict[str, Any]) -> list[str]:

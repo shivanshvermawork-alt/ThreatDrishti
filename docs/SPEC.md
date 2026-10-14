@@ -878,7 +878,7 @@ Decisions made unattended:
   ("needs a citation or removal"). A test compares the committed claims file with the committed results.
 - The demo needs no network and no live model: `scripts\demo_prep.ps1` starts the backend with the mock model and
   fixture recon (environment of that process only, a throw-away pairing token, never `.env` or `.api_token`) and
-  `scripts\demo_target.py`, a loopback stand-in for the T1 page. `scriptserify_all.ps1` runs every check and writes
+  `scripts\demo_target.py`, a loopback stand-in for the T1 page. `scripts\verify_all.ps1` runs every check and writes
   its benchmark and report output to a temporary folder, so committed results stay untouched.
 - `docs/REPORT_UPDATE_NOTES.md` maps report sections to `{{DP.name}}` placeholders (DP = data point), each defined by
   a field of `results.json` in `placeholders.csv`.
@@ -949,7 +949,7 @@ carries `risk` (KEV and EPSS fields with dates) and a note that the data did not
 
 ### 13.3 The grounded-vs-unguarded comparison (Item 3)
 
-`python evaluationun_benchmark.py --compare [--repeat N] [--provider gemini --allow-live-llm]` runs every target twice per
+`python evaluation\run_benchmark.py --compare [--repeat N] [--provider gemini --allow-live-llm]` runs every target twice per
 repeat with the **same telemetry**: arm A (unguarded: the model alone, no tools, no gate, asked to list CVEs; this is the
 Phase 6 baseline mode, not a second implementation) and arm B (the full pipeline). Every CVE id arm A returns is classified
 against the local `cve` table and the matcher: **fabricated** (not in NVD), **inapplicable** (in NVD, the matcher says it does not
@@ -968,6 +968,27 @@ the numbers. Only a non-mock run with `--allow-live-llm` produces a `measured` s
 says so. The comparison figure (`fig_comparison.png`), `table_comparison`, the `{{DP.unguarded_*}}` / `{{DP.grounded_*}}`
 placeholders and the claims rows are generated from this block. Tests use a fake client for both arms
 (`backend/tests/test_compare.py`).
+
+### 13.3a Gemini retry, pacing and a resumable benchmark
+
+A live comparison used to crash on one 429/503 after two short retries and lose finished work. Now:
+
+- **Retry** (`agent/llm/gemini.py`): 429, 500, 502, 503, 504 and timeouts are retried up to `GEMINI_MAX_RETRIES` (default 6) times;
+  the wait is `2 s * 2^attempt` plus up to 25 % jitter, capped at 60 s. If the error carries a delay (`Retry-After` header or
+  Google `RetryInfo.retryDelay`) the wait is at least that long (a server hint is itself capped at 300 s). Auth and bad-request
+  errors (400, 401, 403, 404) are never retried. The final error never contains the API key.
+- **Pacing**: one process-wide `Pacer` keeps `GEMINI_MIN_INTERVAL` seconds (default 4, `--min-interval`) between the starts of live
+  calls, retries included; time already spent counts towards the interval.
+- **Failure isolation** (`evaluation/benchmark/runner.py`): when the model is still unavailable after all retries the target is
+  recorded in `run.failed_targets` as `LLMError: <reason>` and the run continues. A failed target is not in `targets`, the aggregate,
+  the comparison or any hallucination count; the report lists it under "Targets that did not complete". The command exits 1 and
+  prints which targets completed, were carried over, or failed.
+- **Incremental results**: `results.json`, `results.md` and `findings/` are rewritten after every target (`run.partial` is true until
+  the run ends). The raw comparison runs are kept in `comparison_runs` so the comparison can be rebuilt.
+- **`--resume`**: reads the existing `results.json` of the same output folder, skips targets already completed there and re-runs the
+  rest. It refuses (exit 2) when provider, telemetry source, `--compare`, `--repeat`, the NVD snapshot or `ground_truth.json` differ.
+
+Tests with fake clients: `backend/tests/test_resilience.py`.
 
 ### 13.4 Pairing codes (Item 4)
 

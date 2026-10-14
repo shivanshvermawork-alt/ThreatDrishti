@@ -39,7 +39,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.5-flash"
     gemini_timeout_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
-    gemini_max_retries: int = Field(default=2, ge=0, le=5)
+    gemini_max_retries: int = Field(default=6, ge=0, le=10)
+    # Minimum seconds between live Gemini calls (free-tier per-minute limits); GEMINI_MIN_INTERVAL.
+    gemini_min_interval: float = Field(default=4.0, ge=0.0, le=120.0)
 
     # Agent (Phase 4). When enabled, in-scope telemetry arriving on the WebSocket starts one agent
     # run per session at a time. Off in tests unless a test turns it on.

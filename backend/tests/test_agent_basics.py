@@ -391,7 +391,9 @@ class TestGemini:
             sleeps.append(seconds)
 
         client = FakeClient([ApiError(503), ApiError(429), FakeResponse('{"thought": "x"}')])
-        provider = GeminiProvider("k", "m", client=client, sleep=record, max_retries=2)
+        provider = GeminiProvider(
+            "k", "m", client=client, sleep=record, max_retries=2, min_interval=0, jitter=lambda: 0.0
+        )
         reply = await provider.generate(LLMRequest("S", "U", 1))
         assert reply.text and len(client.models.calls) == 3 and sleeps == [2.0, 4.0]
 

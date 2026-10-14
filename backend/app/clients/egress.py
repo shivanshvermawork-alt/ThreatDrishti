@@ -137,7 +137,7 @@ class EgressClient:
                     body.extend(chunk)
                     if len(body) > self._max_bytes:
                         raise EgressTooLargeError("response is larger than the size cap")
-                # iter_bytes() already decoded the body: do not apply the encoding headers a second time
+                # the body is already decoded: do not apply the encoding headers again
                 headers = httpx.Headers(response.headers)
                 for stale in ("content-encoding", "content-length", "transfer-encoding"):
                     headers.pop(stale, None)

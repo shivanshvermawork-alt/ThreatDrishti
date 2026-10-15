@@ -1,0 +1,38 @@
+{
+  "_fixture": {
+    "synthetic": false,
+    "label": "captured from local Docker container, real server response, 2026-10-15, image ubuntu:22.04 + apache2 (distribution package)@sha256:32daac5019057da83ed0776a814de24e773d8161e689d526b6f013796b292eab",
+    "source": "local Docker container (loopback), one GET /",
+    "captured_on": "2026-10-15",
+    "image": "ubuntu:22.04 + apache2 (distribution package)",
+    "image_digest": "sha256:32daac5019057da83ed0776a814de24e773d8161e689d526b6f013796b292eab",
+    "raw_header_names": [
+      "Date",
+      "Server",
+      "Last-Modified",
+      "ETag",
+      "Accept-Ranges",
+      "Content-Length",
+      "Vary",
+      "Connection",
+      "Content-Type"
+    ]
+  },
+  "payload": {
+    "url": "http://127.0.0.1:18086/",
+    "status_code": 200,
+    "headers": {
+      "server": "Apache/2.4.52 (Ubuntu)",
+      "last-modified": "Thu, 15 Oct 2026 17:34:11 GMT",
+      "accept-ranges": "bytes",
+      "content-type": "text/html"
+    },
+    "script_urls": [],
+    "dom_markers": [
+      "title=Apache2 Ubuntu Default Page: It works"
+    ],
+    "cookie_names": [],
+    "captured_at": "2026-10-15T17:34:22.780839+00:00",
+    "remote_ip": "127.0.0.1"
+  }
+}

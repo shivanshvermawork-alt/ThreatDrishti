@@ -575,11 +575,14 @@ def compose() -> dict[str, Any]:
 class TestComposeFile:
     def test_five_services_with_the_images_of_the_spec_table(self, compose: dict[str, Any]) -> None:
         services = compose["services"]
-        assert sorted(services) == ["t1", "t2", "t3", "t4", "t5"]
+        default = {n: v for n, v in services.items() if "profiles" not in v}
+        assert sorted(default) == ["t1", "t2", "t3", "t4", "t5"]
+        assert sorted(services) == ["t1", "t2", "t3", "t4", "t5", "t6"]  # t6 is a profile
+        assert services["t6"]["profiles"] == ["backport"]  # never started by default
         truth = json.loads((EVALUATION / "ground_truth.json").read_text(encoding="utf-8"))[
             "targets"
         ]
-        for index, name in enumerate(sorted(services), start=1):
+        for index, name in enumerate(sorted(default), start=1):
             assert services[name]["image"] == truth[f"T{index}"]["image"], name
             assert services[name]["image"] in _spec_image_tags(), (
                 f"{services[name]['image']} is not in SPEC.md"
@@ -602,8 +605,8 @@ class TestComposeFile:
                 parts = str(mapping).split(":")
                 assert parts[0] == "127.0.0.1" and len(parts) == 3, f"{name}: {mapping}"
                 host_ports.append(parts[1])
-        assert len(host_ports) == len(set(host_ports)) == 5
-        assert {int(p) for p in host_ports} == set(runner.DOCKER_PORTS.values())
+        assert len(host_ports) == len(set(host_ports)) == 6
+        assert {int(p) for p in host_ports} == {*runner.DOCKER_PORTS.values(), 18086}  # + T6
         raw = docker_ctl.COMPOSE_FILE.read_text(encoding="utf-8")
         assert "0.0.0.0" not in re.sub(r"#.*", "", raw)  # noqa: S104 - checking the file, not binding
 

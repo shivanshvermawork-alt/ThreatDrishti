@@ -1,0 +1,13 @@
+{
+  "_note": "T6 has NO asserted ground truth. The CVEs that really apply to a distribution-packaged Apache depend on which fixes the distribution back-ported, and that must be looked up per CVE in the distribution's security tracker. Nothing here was written from memory.",
+  "target": "T6",
+  "status": "to be verified against the distribution's security tracker",
+  "trackers": [
+    "https://ubuntu.com/security/cves (Ubuntu CVE Tracker; search the apache2 package for the release in use)",
+    "https://security-tracker.debian.org/tracker/source-package/apache2 (for comparison)"
+  ],
+  "base_image": "ubuntu:22.04",
+  "package": "apache2 (installed from the distribution repositories at build time)",
+  "expected_cves": null,
+  "reporting_rule": "every CVE the pipeline reports for this target is labelled 'possible back-port false positive, unverified'; no precision or recall is computed"
+}

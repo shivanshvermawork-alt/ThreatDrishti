@@ -36,6 +36,7 @@ def wait_for_targets(
     timeout: float,
     log: Callable[[str], None],
     wait: Callable[..., Any] | None = None,
+    profile: str | None = None,
 ) -> None:
     """Every target must answer (any HTTP status) within ``timeout`` seconds, else UNHEALTHY."""
     wait = wait or telemetry_sim.wait_until_ready
@@ -46,10 +47,10 @@ def wait_for_targets(
         except telemetry_sim.SimError as exc:
             service = target.lower()
             try:
-                state = docker_ctl.container_states().get(service, {})
+                state = docker_ctl.container_states(profile).get(service, {})
             except DockerError:
                 state = {}
-            logs = docker_ctl.log_tail(service)
+            logs = docker_ctl.log_tail(service, profile=profile)
             raise DockerError(
                 f"{target} ({service}) did not answer on {url} within {timeout:.0f}s: {exc}"
                 + (f"\n  container state: {state}" if state else "")
@@ -68,6 +69,9 @@ def running_targets(
     keep: bool = False,
     timeout: float = 90.0,
     log: Callable[[str], None] = print,
+    services: tuple[str, ...] = (),
+    profile: str | None = None,
+    build: bool = False,
 ) -> Iterator[dict[str, str]]:
     """Start the containers, wait until they answer, yield their image digests, then remove them."""
     status = docker_ctl.docker_status()
@@ -82,12 +86,20 @@ def running_targets(
     )
     started = False
     try:
-        docker_ctl.pull()
+        custom = bool(services or profile or build)
+        if not build:  # a Dockerfile build downloads its own base image
+            if custom:
+                docker_ctl.pull(services, profile)
+            else:
+                docker_ctl.pull()
         log("images are present; starting the benchmark containers on 127.0.0.1 ...")
         started = True  # from here a partial start must be cleaned up too
-        docker_ctl.up()
-        wait_for_targets(ports, timeout=timeout, log=log)
-        yield docker_ctl.image_digests()
+        if custom:
+            docker_ctl.up(services, profile, build)
+        else:
+            docker_ctl.up()
+        wait_for_targets(ports, timeout=timeout, log=log, profile=profile)
+        yield docker_ctl.image_digests(profile=profile) if profile else docker_ctl.image_digests()
     finally:
         if started and not keep:
             try:

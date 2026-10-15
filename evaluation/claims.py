@@ -236,6 +236,24 @@ def fixture_vs_real(_results: dict[str, Any]) -> Result:
     )
 
 
+def backport_t6(_results: dict[str, Any]) -> Result:
+    """C32: what the pipeline reported for the distribution-packaged Apache (no asserted truth)."""
+    doc = _load_json(RESULTS_ROOT / "docker-t6" / "results.json")
+    if doc is None:
+        return (
+            "not measured",
+            NOT_MEASURED,
+            "run python -m evaluation.backport_check --source docker",
+        )
+    return (
+        f"{doc['reported_count']} CVE(s) reported for {doc['observed']['server_header']}, all labelled "
+        "possible back-port false positives, unverified",
+        MEASURED,
+        f"observation only, captured {doc['captured_on']}: T6 has no asserted ground truth "
+        "(to be verified against the distribution's security tracker), so no precision or recall exists",
+    )
+
+
 CLAIMS: list[Claim] = [
     Claim("C01", "Review II target", "Composite score 0.874", "Define the composite, compute it from results.json.", composite),
     Claim("C02", "Review II target", "1.27 s triage latency", "`agent.elapsed_ms` per target in results.json (telemetry in, review cards out).", latency),
@@ -269,6 +287,7 @@ CLAIMS: list[Claim] = [
     Claim("C29", "SPEC 7.1", "Every Docker image tag in the compose file exists in its registry (one source of truth: the compose file).", "`scripts/check_docker_tags.ps1`", tag_check),
     Claim("C30", "SPEC 7.1", "T4 and T5 serve the real jQuery and Bootstrap files (official npm packages, hashes in a manifest), not stand-ins.", "`pytest backend/tests/test_vendor.py`", _tests("verified by test")),
     Claim("C31", "SPEC 7.1", "The hand-built fixtures differ from real server responses in specific, listed ways.", "`python -m evaluation.capture_real --source docker`; docs/FIXTURE_VS_REAL.md", fixture_vs_real),
+    Claim("C32", "SPEC 7.2", "A distribution-packaged Apache (back-ported fixes) is reported against upstream version ranges; those reports are possible false positives that must be verified against the distribution's tracker.", "`python -m evaluation.backport_check --source docker`", backport_t6),
     Claim("C17", "SPEC 6", "The agent stops within 5 rounds and 20 tool calls.", "`agent.rounds` and `agent.tool_calls` in results.json.", rounds),
     Claim("C18", "SPEC 5.7", "Conditional matches (unobservable platform conditions) are disclosed, not hidden.", "`score.surfaced_conditional` in results.json.", conditional),
     Claim("C19", "SPEC 7", "The five Docker targets reproduce these results on real containers.", "`python evaluation\\run_benchmark.py --source docker` (needs Docker Desktop).", docker_run),

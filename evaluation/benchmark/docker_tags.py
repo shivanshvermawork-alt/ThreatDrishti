@@ -37,7 +37,10 @@ def check(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Inspect every image of the compose file; returns the document written to disk."""
-    images = images if images is not None else docker_ctl.compose_images()
+    if images is None:
+        images = docker_ctl.compose_images()
+        # services built from a Dockerfile (T6): check the base image they start from
+        images.update({f"{name}-base": base for name, base in docker_ctl.build_bases().items()})
     rows: list[dict[str, Any]] = []
     for service, image in images.items():
         result = inspect(image)
@@ -81,7 +84,7 @@ def render_table(doc: dict[str, Any]) -> str:
     width = max((len(r["image"]) for r in doc["images"]), default=10)
     for row in doc["images"]:
         mark = "PASS" if row["status"] == "found" else "FAIL"
-        lines.append(f"  {mark}  {row['service']:<3} {row['image']:<{width}}  {row['detail']}")
+        lines.append(f"  {mark}  {row['service']:<8} {row['image']:<{width}}  {row['detail']}")
         if row.get("advice"):
             lines.append(f"        -> {row['advice']}")
     lines.append("")

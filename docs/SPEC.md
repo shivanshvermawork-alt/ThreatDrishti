@@ -532,6 +532,16 @@ Decisions (Phase 6, unattended):
 - **Results.** Docker results go to `evaluation/results/docker-<provider>/`; `docs/RESULTS.md` shows them next to the fixture results
   (generated; a test keeps it in sync). A mock run is stamped as a pipeline test; only a real-model run counts as measured.
 
+### 7.2 T6 (optional): the back-port limitation
+
+T6 is Apache from the Ubuntu 22.04 repositories (`evaluation/docker/t6/Dockerfile`, compose profile `backport`, `127.0.0.1:18086` only, never
+started by the default run). A distribution keeps the upstream version number and back-ports security fixes into it, while NVD's ranges describe
+upstream releases, so a passive observer reading `Apache/2.4.52 (Ubuntu)` cannot know which CVEs are fixed. **Its ground truth is not asserted**:
+`t6/ground_truth_t6.json` says "to be verified against the distribution's security tracker" and lists no CVE. `python -m evaluation.backport_check
+--source docker` builds and starts it, makes one `GET /`, runs the pipeline (mock model) with neutral recon fixtures and writes
+`evaluation/results/docker-t6/`: every reported CVE is labelled "possible back-port false positive, unverified", and no precision or recall is
+computed. The compose file's other safety tests apply to T6 as well (loopback only, no privileges, no mounts).
+
 Shodan/Censys do not index private staging hosts, so exposure data comes from `evaluation/fixtures/<target>/`
 (Shodan InternetDB format, labelled synthetic); `python -m app.recon record` captures real data for a public host.
 

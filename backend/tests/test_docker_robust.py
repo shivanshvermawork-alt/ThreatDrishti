@@ -45,7 +45,9 @@ class TestOneSourceOfTruth:
     def test_the_committed_tag_check_covers_exactly_the_compose_images(self) -> None:
         doc = docker_tags.read()
         assert doc is not None, "run scripts\\check_docker_tags.ps1 and commit verified_tags.json"
-        assert {r["service"]: r["image"] for r in doc["images"]} == docker_ctl.compose_images()
+        expected = docker_ctl.compose_images()
+        expected.update({f"{n}-base": b for n, b in docker_ctl.build_bases().items()})
+        assert {r["service"]: r["image"] for r in doc["images"]} == expected
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T[\d:]{8}\+00:00", doc["checked_at"])
         assert doc["all_found"] == all(r["status"] == "found" for r in doc["images"])
 
@@ -274,10 +276,14 @@ class FakeDocker:
             monkeypatch.setattr(docker_ctl, name, self.step(name))
         monkeypatch.setattr(docker_ctl, "image_digests", lambda: {"t1": "httpd:2.4.49 (id x)"})
         monkeypatch.setattr(
-            docker_ctl, "container_states", lambda: {"t2": {"state": "exited", "exit_code": 1}}
+            docker_ctl,
+            "container_states",
+            lambda profile=None: {"t2": {"state": "exited", "exit_code": 1}},
         )
         monkeypatch.setattr(
-            docker_ctl, "log_tail", lambda service, lines=8: "nginx: [emerg] bad config"
+            docker_ctl,
+            "log_tail",
+            lambda service, lines=8, profile=None: "nginx: [emerg] bad config",
         )
 
     def step(self, name: str) -> Any:

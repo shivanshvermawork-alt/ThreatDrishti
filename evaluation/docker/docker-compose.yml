@@ -72,3 +72,17 @@ services:
       - ./nginx-hidden.conf:/etc/nginx/conf.d/default.conf:ro
     labels:
       threatdrishti.target: "T5"
+
+  # T6 (optional, NOT started by default: compose profile "backport") - Apache from the Ubuntu
+  # distribution repositories. Built from t6/Dockerfile. It exists to measure the back-port limitation:
+  # the version number is upstream's, the security fixes are not. Its ground truth is NOT asserted
+  # (t6/ground_truth_t6.json). Start it only with `python -m evaluation.backport_check --source docker`.
+  t6:
+    <<: *hardening
+    profiles: ["backport"]
+    build: ./t6
+    image: threatdrishti-bench-t6:local
+    ports:
+      - "127.0.0.1:18086:80"
+    labels:
+      threatdrishti.target: "T6"

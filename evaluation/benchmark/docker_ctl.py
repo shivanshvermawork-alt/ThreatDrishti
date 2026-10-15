@@ -23,6 +23,9 @@ import yaml
 DOCKER_DIR = Path(__file__).resolve().parents[1] / "docker"
 COMPOSE_FILE = DOCKER_DIR / "docker-compose.yml"
 PROJECT_NAME = "threatdrishti-bench"
+BACKPORT_PROFILE = (
+    "backport"  # compose profile of the optional T6 service (never started by default)
+)
 
 # What a failure is about; the CLI maps each to a friendly message.
 NOT_RUNNING = "not_running"
@@ -120,10 +123,13 @@ def classify(command: str, text: str) -> tuple[str, str]:
 
 
 def _compose(
-    *args: str, timeout: float = 600, run: Run | None = None
+    *args: str, timeout: float = 600, run: Run | None = None, profile: str | None = None
 ) -> subprocess.CompletedProcess[str]:
     exe = _docker()
-    command = [exe, "compose", "-p", PROJECT_NAME, "-f", str(COMPOSE_FILE), *args]
+    command = [exe, "compose", "-p", PROJECT_NAME, "-f", str(COMPOSE_FILE)]
+    if profile:
+        command += ["--profile", profile]
+    command += list(args)
     try:
         result = (run or _run)(command, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
@@ -147,27 +153,54 @@ def _compose(
 def compose_images(path: Path = COMPOSE_FILE) -> dict[str, str]:
     """Service name -> image, read from the compose file (the one source of truth for the tags)."""
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return {name: svc["image"] for name, svc in data["services"].items()}
+    return {
+        name: svc["image"]
+        for name, svc in data["services"].items()
+        if "build" not in svc  # a service built from a Dockerfile has no registry tag to check
+    }
 
 
-def pull() -> None:
+def build_bases(path: Path = COMPOSE_FILE) -> dict[str, str]:
+    """Service -> base image (the ``FROM`` line) of every service built from a Dockerfile."""
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    bases: dict[str, str] = {}
+    for name, svc in data["services"].items():
+        if "build" not in svc:
+            continue
+        build = svc["build"]
+        context = build if isinstance(build, str) else build.get("context", ".")
+        dockerfile = (
+            path.parent
+            / context
+            / ("Dockerfile" if isinstance(build, str) else build.get("dockerfile", "Dockerfile"))
+        )
+        for line in dockerfile.read_text(encoding="utf-8").splitlines():
+            parts = line.strip().split()
+            if len(parts) >= 2 and parts[0].upper() == "FROM":
+                bases[name] = parts[1]
+                break
+    return bases
+
+
+def pull(services: tuple[str, ...] = (), profile: str | None = None) -> None:
     """Download the images first, so a missing tag or no network is reported before anything starts."""
-    _compose("pull", timeout=1800)
+    _compose("pull", *services, timeout=1800, profile=profile)
 
 
-def up() -> None:
-    """Start all five targets (pulls anything that is still missing)."""
-    _compose("up", "-d", timeout=1800)
+def up(services: tuple[str, ...] = (), profile: str | None = None, build: bool = False) -> None:
+    """Start the targets (all default ones, or the named ``services``); ``build`` builds T6 first."""
+    extra = ("--build",) if build else ()
+    _compose("up", "-d", *extra, *services, timeout=1800, profile=profile)
 
 
 def down() -> None:
-    """Stop and remove the targets and their network."""
-    _compose("down", "--remove-orphans", timeout=300)
+    """Stop and remove the targets and their network (the optional T6 service included)."""
+    _compose("down", "--remove-orphans", timeout=300, profile=BACKPORT_PROFILE)
 
 
-def container_states() -> dict[str, dict[str, Any]]:
+def container_states(profile: str | None = None) -> dict[str, dict[str, Any]]:
     """Service -> {state, health, exit_code} from ``docker compose ps -a``."""
-    result = _compose("ps", "-a", "--format", "json", timeout=60)
+    result = _compose("ps", "-a", "--format", "json", timeout=60, profile=profile)
     text = result.stdout.strip()
     try:
         rows = (
@@ -187,18 +220,20 @@ def container_states() -> dict[str, dict[str, Any]]:
     }
 
 
-def log_tail(service: str, lines: int = 8) -> str:
+def log_tail(service: str, lines: int = 8, profile: str | None = None) -> str:
     """The last lines a container printed (for the 'did not become healthy' message)."""
     try:
-        result = _compose("logs", "--no-color", "--tail", str(lines), service, timeout=60)
+        result = _compose(
+            "logs", "--no-color", "--tail", str(lines), service, timeout=60, profile=profile
+        )
     except DockerError:
         return ""
     return (result.stdout or result.stderr).strip()[-800:]
 
 
-def image_digests(run: Run | None = None) -> dict[str, str]:
+def image_digests(run: Run | None = None, profile: str | None = None) -> dict[str, str]:
     """Service -> ``repository:tag (image id; registry digest)`` of the running images."""
-    result = _compose("images", "--format", "json", timeout=60, run=run)
+    result = _compose("images", "--format", "json", timeout=60, run=run, profile=profile)
     text = result.stdout.strip()
     try:
         rows = (

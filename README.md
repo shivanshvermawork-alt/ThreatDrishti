@@ -368,6 +368,10 @@ and browse a page that is in scope. The mock model drives the agent; no key is n
 powershell -ExecutionPolicy Bypass -File .\scripts\verify_all.ps1             # every check, one PASS/FAIL line each
 ```
 
+The CVE list is never up to the model: `nvd_cve_search` always returns every match for an observed product and version
+(the loop pages through it; `max_results` is internal), the model only sees a sample and the total, and a run whose findings
+do not equal the matcher's total is marked INCOMPLETE in the audit log and the panel (SPEC 13.3b).
+
 A live run (`--provider gemini --allow-live-llm`) retries Gemini 429/500/503/timeouts up to 6 times with backoff and
 jitter (honouring the server's retry delay), keeps `GEMINI_MIN_INTERVAL` (default 4 s, or `--min-interval`) between
 calls, and rewrites `results.json` after every target. A target that still fails is recorded as `failed: <reason>`

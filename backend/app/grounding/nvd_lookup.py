@@ -89,6 +89,7 @@ def lookup_cves(
     version: object,
     *,
     max_results: int | None = None,
+    offset: int = 0,
 ) -> LookupResult:
     """All CVEs whose NVD configuration data covers (vendor, product, version)."""
     vendor_t, product_t = normalize_token(vendor), normalize_token(product)
@@ -135,8 +136,8 @@ def lookup_cves(
             uncomparable += 1
     hits.sort(key=_sort_key)
     total = len(hits)
-    if max_results is not None:
-        hits = hits[:max_results]
+    if max_results is not None or offset:
+        hits = hits[offset : None if max_results is None else offset + max_results]
     return LookupResult(
         "ok" if known else "no_data",
         tuple(hits),

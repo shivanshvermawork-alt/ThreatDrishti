@@ -85,6 +85,7 @@ Emit = Callable[[MessageType, dict[str, Any]], Awaitable[None]]
 
 TELEMETRY_KEYS = ("url", "headers", "script_urls", "dom_markers", "cookie_names")
 MAX_STREAM_CHARS = 40_000
+MAX_NVD_PAGES = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,8 +95,11 @@ class AgentConfig:
     max_calls_per_session: int = 20
     stop_threshold: float = STOP_THRESHOLD
     tool_timeout_s: float = 90.0
-    max_findings: int = 100
-    nvd_max_results: int = 100
+    # A safety valve only. A run that ever reaches it is marked incomplete (never silently cut).
+    max_findings: int = 10_000
+    # Internal page size for nvd_cve_search. The loop pages until it has every match; the model
+    # cannot influence how many CVEs are retrieved.
+    nvd_page_size: int = 1000
 
 
 @dataclass(slots=True)
@@ -117,6 +121,10 @@ class AgentRunResult:
     findings: list[Finding] = field(default_factory=list)
     unresolved: list[str] = field(default_factory=list)
     rejected: list[dict[str, str]] = field(default_factory=list)
+    # Per (product, version) looked up: matcher total vs findings created. ``incomplete`` is true
+    # when any of them disagrees (a bug or a safety cap, never the model's choice).
+    completeness: list[dict[str, Any]] = field(default_factory=list)
+    incomplete: bool = False
     injection_flags: int = 0
     tool_calls: int = 0
     error: str | None = None
@@ -314,6 +322,11 @@ class AgentLoop:
                         f"round(s): {len(result.findings)} finding(s) for review, "
                         f"{len(result.rejected)} candidate CVE id(s) rejected by the gate"
                         + (f"; unresolved: {', '.join(unresolved)}" if unresolved else "")
+                        + (
+                            "; INCOMPLETE: findings do not cover every CVE the matcher returned"
+                            if result.incomplete
+                            else ""
+                        )
                         + "."
                     ),
                 },
@@ -337,6 +350,8 @@ class AgentLoop:
                 "findings": len(result.findings),
                 "rejected_candidates": len(result.rejected),
                 "unresolved": result.unresolved,
+                "incomplete": result.incomplete,
+                "completeness": result.completeness,
             },
         )
         await self._audit(
@@ -349,6 +364,8 @@ class AgentLoop:
                 "findings": len(result.findings),
                 "rejected_candidates": len(result.rejected),
                 "unresolved": result.unresolved,
+                "incomplete": result.incomplete,
+                "completeness": result.completeness,
             },
         )
         return result
@@ -665,16 +682,14 @@ class AgentLoop:
             observed = {(o.vendor, o.product, o.version) for o in self.state.observed_products()}
             if wanted not in observed:
                 return requested, "unobserved_product_version"
-            try:
-                limit = int(requested.get("max_results", self.config.nvd_max_results))
-            except (TypeError, ValueError):
-                limit = self.config.nvd_max_results
+            # Completeness is the system's job: any max_results/offset the model sends is ignored.
             return (
                 {
                     "vendor": wanted[0],
                     "product": wanted[1],
                     "version": wanted[2],
-                    "max_results": max(1, min(limit, 100)),
+                    "max_results": max(1, min(self.config.nvd_page_size, 5000)),
+                    "offset": 0,
                 },
                 None,
             )
@@ -686,6 +701,9 @@ class AgentLoop:
                 self.registry.call(name, arguments, scope=self.scope),
                 timeout=self.config.tool_timeout_s,
             )
+            dumped = output.model_dump(mode="json")
+            if name == "nvd_cve_search" and output.status == "ok":
+                dumped = await self._all_pages(name, arguments, dumped)
         except ToolInputError as exc:
             return _Call(
                 call_id, name, arguments, "refused", f"invalid_arguments: {str(exc)[:150]}"
@@ -699,9 +717,41 @@ class AgentLoop:
         except Exception:  # noqa: BLE001 - a tool bug must not end the audit
             logger.exception("tool %s failed", name)
             return _Call(call_id, name, arguments, "error", "tool failed")
-        dumped = output.model_dump(mode="json")
         status = "ok" if output.status == "ok" else "error"
         return _Call(call_id, name, arguments, status, output.message, dumped)
+
+    async def _all_pages(
+        self, name: str, arguments: dict[str, Any], first: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Retrieve every match of an nvd_cve_search: follow ``truncated`` with offsets until done.
+
+        If a later page fails, the matches so far are kept and ``truncated`` stays true, so the
+        completeness check marks the run incomplete instead of pretending the list is whole.
+        """
+        merged = dict(first)
+        matches = list(first.get("matches", []))
+        total = int(first.get("total_matches", 0))
+        pages = 1
+        while len(matches) < total and pages < MAX_NVD_PAGES:
+            try:
+                page = await asyncio.wait_for(
+                    self.registry.call(
+                        name, {**arguments, "offset": len(matches)}, scope=self.scope
+                    ),
+                    timeout=self.config.tool_timeout_s,
+                )
+            except Exception:  # noqa: BLE001 - reported through the completeness check
+                logger.exception("nvd_cve_search page %d failed", pages + 1)
+                break
+            fresh = page.model_dump(mode="json").get("matches", [])
+            if page.status != "ok" or not fresh:
+                break
+            matches.extend(fresh)
+            pages += 1
+        merged["matches"] = matches
+        merged["pages"] = pages
+        merged["truncated"] = len(matches) < total
+        return merged
 
     # ------------------------------------------------------------------ results into state
 
@@ -892,6 +942,36 @@ class AgentLoop:
                 continue
             finding = await self._create_finding(gated, tech, indicators, explanations, allowed)
             result.findings.append(finding)
+        await self._check_completeness(result)
+
+    async def _check_completeness(self, result: AgentRunResult) -> None:
+        """Invariant: for every (product, version) looked up, findings created == matcher total."""
+        created = {f.cve_id for f in result.findings}
+        seen: set[tuple[str, str, str]] = set()
+        for r in self.state.nvd_results:
+            key = (r.observed.vendor, r.observed.product, r.observed.version)
+            if key in seen:
+                continue
+            seen.add(key)
+            ids = {m["cve_id"] for m in r.matches}
+            made = len(ids & created)
+            result.completeness.append(
+                {
+                    "vendor": key[0],
+                    "product": key[1],
+                    "version": key[2],
+                    "total_matches": r.total_matches,
+                    "retrieved": len(ids),
+                    "findings_created": made,
+                    "complete": len(ids) == r.total_matches == made,
+                }
+            )
+        result.incomplete = any(not c["complete"] for c in result.completeness)
+        if result.incomplete:
+            await self._audit(
+                "run_incomplete",
+                {"completeness": [c for c in result.completeness if not c["complete"]]},
+            )
 
     async def _risk(self, cve_id: str) -> dict[str, Any]:
         """KEV/EPSS context for a finding that already passed the gate. Display only."""

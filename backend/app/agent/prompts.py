@@ -45,7 +45,7 @@ def tool_listing(catalogue: list[dict[str, Any]]) -> str:
     lines = []
     for entry in catalogue:
         properties = entry["input_schema"].get("properties", {})
-        args = ", ".join(sorted(properties))
+        args = ", ".join(sorted(k for k, v in properties.items() if not v.get("x-internal")))
         lines.append(f"   - {entry['name']}({args}): {entry['description']}")
     return "\n".join(lines)
 

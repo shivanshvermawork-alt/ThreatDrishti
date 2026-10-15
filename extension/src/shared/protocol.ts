@@ -74,6 +74,8 @@ export interface AgentStatusPayload {
   findings?: number;
   rejected_candidates?: number;
   unresolved?: string[];
+  /** True when findings do not cover every CVE the matcher returned (a system fault, never the model). */
+  incomplete?: boolean;
 }
 
 export interface RoundSummaryPayload {

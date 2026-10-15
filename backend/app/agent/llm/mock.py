@@ -105,7 +105,6 @@ class MockProvider:
                         "vendor": p["vendor"],
                         "product": p["product"],
                         "version": p["version"],
-                        "max_results": 100,
                     },
                 }
             )

@@ -52,6 +52,8 @@ export interface RunState {
   url: string | null;
   stopReason: string | null;
   findings: number;
+  /** The completeness check failed: findings do not cover every matched CVE. */
+  incomplete: boolean;
 }
 
 export interface SessionInfo {
@@ -88,6 +90,7 @@ export const IDLE_RUN: RunState = {
   url: null,
   stopReason: null,
   findings: 0,
+  incomplete: false,
 };
 
 export function initialState(): AppState {
@@ -201,6 +204,7 @@ export function applyEnvelope(state: AppState, envelope: Envelope): AppState {
         state: "finished",
         stopReason: p.stop_reason ?? null,
         findings: p.findings ?? state.run.findings,
+        incomplete: p.incomplete === true,
         round: p.rounds ?? state.run.round,
         toolCalls: p.tool_calls ?? state.run.toolCalls,
       };
@@ -211,7 +215,7 @@ export function applyEnvelope(state: AppState, envelope: Envelope): AppState {
           kind: "system",
           at,
           title: "Agent finished",
-          text: `${p.stop_reason ?? "done"}: ${p.findings ?? 0} finding(s) for review, ${p.rejected_candidates ?? 0} candidate CVE id(s) rejected by the gate.${open}`,
+          text: `${p.stop_reason ?? "done"}: ${p.findings ?? 0} finding(s) for review, ${p.rejected_candidates ?? 0} candidate CVE id(s) rejected by the gate.${open}${p.incomplete ? " INCOMPLETE: the findings do not cover every CVE the matcher returned; see the audit log." : ""}`,
         },
       );
     }

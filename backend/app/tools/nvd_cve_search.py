@@ -25,7 +25,10 @@ class NvdSearchInput(ToolInput):
     vendor: str = Field(min_length=1, max_length=100)
     product: str = Field(min_length=1, max_length=100)
     version: str = Field(min_length=1, max_length=100)
-    max_results: int = Field(default=25, ge=1, le=100)
+    # Internal paging: the agent loop always retrieves every match (it pages until it has them all),
+    # and the model is never shown or asked for these two arguments.
+    max_results: int = Field(default=1000, ge=1, le=5000, json_schema_extra={"x-internal": True})
+    offset: int = Field(default=0, ge=0, le=1_000_000, json_schema_extra={"x-internal": True})
 
 
 class VersionRange(BaseModel):
@@ -67,7 +70,8 @@ class NvdSearchOutput(ToolOutput):
     lookup_status: Literal["ok", "needs_version", "no_data"] = "ok"
     matches: list[CveMatch] = Field(default_factory=list)
     total_matches: int = 0
-    truncated: bool = False
+    offset: int = 0
+    truncated: bool = False  # more matches remain after this page
     uncomparable_candidates: int = 0
     product_in_database: bool = False
     source: Literal["nvd_local"] = SOURCE
@@ -111,6 +115,7 @@ async def nvd_cve_search(args: NvdSearchInput) -> NvdSearchOutput:
         args.product,
         args.version,
         max_results=args.max_results,
+        offset=args.offset,
     )
     now = datetime.now(UTC)
     message: str | None = None
@@ -132,7 +137,8 @@ async def nvd_cve_search(args: NvdSearchInput) -> NvdSearchOutput:
         lookup_status=result.status,  # type: ignore[arg-type]
         matches=[to_match(hit) for hit in result.hits],
         total_matches=result.total_matches,
-        truncated=result.total_matches > len(result.hits),
+        offset=args.offset,
+        truncated=args.offset + len(result.hits) < result.total_matches,
         uncomparable_candidates=result.uncomparable_count,
         product_in_database=result.product_in_database,
         nvd_data_as_of=result.nvd_data_as_of,
@@ -145,7 +151,9 @@ SPEC = ToolSpec(
     name=NAME,
     description=(
         "Return CVEs whose NVD configuration data covers a product and version, using a "
-        "rule-based CPE version-range match over the local NVD database. No network access."
+        "rule-based CPE version-range match over the local NVD database. No network access. "
+        "Results are complete: the system retrieves every matching CVE (total_matches is the full "
+        "count), so there is nothing to page or limit; you only ever see a short sample."
     ),
     read_only=True,
     sends_packets_to_target=False,

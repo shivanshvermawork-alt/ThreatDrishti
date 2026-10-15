@@ -677,10 +677,7 @@ class TestRealData:
         """With the real snapshot: the agent's CVE list == the database's rule-based answer."""
         result, _, _ = await run_agent(snapshot_engine, settings, target="T1")
         expected = {
-            h.cve.id
-            for h in lookup_cves(
-                snapshot_engine, "apache", "http_server", "2.4.49", max_results=100
-            ).hits
+            h.cve.id for h in lookup_cves(snapshot_engine, "apache", "http_server", "2.4.49").hits
         }
         assert {f.cve_id for f in result.findings} == expected
         assert len(result.rounds) <= 5 and result.stop_reason == "converged"

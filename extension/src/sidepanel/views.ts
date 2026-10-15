@@ -93,8 +93,8 @@ export function renderMeter(state: AppState): void {
 
   const chip = byId("run-state");
   chip.textContent =
-    run.state === "running" ? `running, round ${run.round}/${run.maxRounds}` : run.state === "finished" ? `finished${run.stopReason ? `: ${run.stopReason}` : ""}` : "idle";
-  chip.dataset["tone"] = run.state === "running" ? "warn" : run.stopReason === "converged" ? "good" : "";
+    run.state === "running" ? `running, round ${run.round}/${run.maxRounds}` : run.state === "finished" ? `finished${run.stopReason ? `: ${run.stopReason}` : ""}${run.incomplete ? " (INCOMPLETE)" : ""}` : "idle";
+  chip.dataset["tone"] = run.incomplete ? "bad" : run.state === "running" ? "warn" : run.stopReason === "converged" ? "good" : "";
 
   const steps = byId("meter-steps");
   clear(steps);

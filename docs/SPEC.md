@@ -969,6 +969,28 @@ says so. The comparison figure (`fig_comparison.png`), `table_comparison`, the `
 placeholders and the claims rows are generated from this block. Tests use a fake client for both arms
 (`backend/tests/test_compare.py`).
 
+### 13.3b Completeness is enforced in code, not by the model
+
+A live run once surfaced 10 of the 88 matching CVEs for T1 because the loop passed the model's own `max_results` to
+`nvd_cve_search` and ignored the tool's `truncated` / `total_matches` fields. The rule now is: **the model never decides how
+complete the CVE list is; the set comes from the matcher alone.**
+
+- `max_results` and the new `offset` are internal arguments of `nvd_cve_search` (marked `x-internal` in its schema, left out of the
+  tool listing the model sees, and the tool description says results are complete). Whatever the model sends for them is dropped.
+- The loop always asks for a full page (`AgentConfig.nvd_page_size`, 1000) and, when the result says `truncated`, follows it with
+  `offset` pages until it holds every match (`total_matches`). Ordering is stable (CVSS, then id), so pages do not overlap. If a later
+  page fails, the matches so far are kept and the run is marked incomplete (nothing is hidden).
+- Only the text shown to the model is trimmed: it sees `total_matches` and a sample of 10. Gating, findings, review cards and the
+  benchmark score use the full set. `max_findings` (10 000) is a safety valve, not a policy; reaching it marks the run incomplete.
+- **Invariant**: after the findings are created, for each (vendor, product, version) looked up, findings created == the matcher's
+  `total_matches`. The run records `completeness` (total, retrieved, findings created, complete) per tuple and `incomplete`. A
+  violation writes a `run_incomplete` audit row, is part of `agent_finished` and of the `agent_status: finished` message, adds
+  "INCOMPLETE" to the closing line of the stream, and shows "(INCOMPLETE)" in red on the panel's run chip. The benchmark keeps both
+  fields in each target's `agent` block.
+- Tests: `backend/tests/test_completeness.py` (a fake model that asks for `max_results` 1, 10 or 100 with an offset; 250 matches
+  for one product; paging through small pages; the model's view; a failing page; the safety valve) and one in
+  `extension/tests/panel.test.ts`. The mock provider's results are unchanged (it no longer sends `max_results`).
+
 ### 13.3a Gemini retry, pacing and a resumable benchmark
 
 A live comparison used to crash on one 429/503 after two short retries and lose finished work. Now:

@@ -147,6 +147,16 @@ describe("stream reducer", () => {
     assert.match(s.stream.at(-1)?.text ?? "", /7 finding\(s\) for review, 1 candidate/);
   });
 
+  it("marks a run whose findings do not cover the matcher's CVEs as incomplete", () => {
+    let s = initialState();
+    s = applyEnvelope(s, envelope("agent_status", { state: "started", url: "http://t1.example.test:8080/", max_rounds: 5 }));
+    s = applyEnvelope(s, envelope("agent_status", { state: "finished", status: "completed", stop_reason: "converged", rounds: 2, findings: 10, rejected_candidates: 0, unresolved: [], incomplete: true }));
+    assert.equal(s.run.incomplete, true);
+    assert.match(s.stream.at(-1)?.text ?? "", /INCOMPLETE/);
+    s = applyEnvelope(s, envelope("agent_status", { state: "started", max_rounds: 5 }));
+    assert.equal(s.run.incomplete, false);
+  });
+
   it("a new run resets the confidence meter", () => {
     let s = initialState();
     s = applyEnvelope(s, envelope("round_summary", { round: 1, max_rounds: 5, confidence: 0.6, open_hypotheses: 1, tool_calls_used: 1, stop_threshold: 0.8 }));

@@ -293,6 +293,8 @@ async def run_one(
     agent = {
         "status": result.status,
         "stop_reason": result.stop_reason,
+        "incomplete": result.incomplete,
+        "completeness": result.completeness,
         "rounds": len(result.rounds),
         "tool_calls": result.tool_calls,
         "rejected_candidates": len(result.rejected),

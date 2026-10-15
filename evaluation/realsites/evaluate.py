@@ -242,6 +242,7 @@ def evaluate(
         "run": {
             "started_at": started.isoformat(timespec="seconds"),
             "provider": provider,
+            "model": runner.model_for(config),
             "telemetry_source": source,
             "sites_file_sha256": hashlib.sha256(
                 json.dumps([(s.name, s.url, s.owner_permission) for s in sites.sites]).encode()

@@ -1041,6 +1041,17 @@ says so. The comparison figure (`fig_comparison.png`), `table_comparison`, the `
 placeholders and the claims rows are generated from this block. Tests use a fake client for both arms
 (`backend/tests/test_compare.py`).
 
+**The latest comparison declares its source.** `evaluation/results/comparison-latest.json` is the comparison block of one results file plus a
+`source_results` key naming that file (for example `evaluation/results/fixture-gemini/results.json`, a live run). The rule (tested): the file minus
+`source_results` equals the `comparison` section of the results file it declares, whether that run is live or mock; a mock source stays stamped
+"pipeline test, not a measurement of LLM behaviour" with the unguarded arm "not measured", a live source is `measured`. A run writes the file
+only when it is stored under `evaluation/results/`, and a mock comparison never replaces a measured one (the runner says so; delete the file to
+force it). `GET /api/comparison` (the panel's "Why grounding matters" card) serves the file as is, so the card shows the live data with its
+provider and model; `python -m evaluation.report <results folder>` takes the comparison figure, table, placeholders and claims from it too
+(the figure is footed and stamped by the run the comparison came from; `--own-comparison` uses the run's own block instead), while scores,
+determinism and the adversarial results stay those of the reported run. The Gemini model name (the configured `GEMINI_MODEL`) is recorded as
+`run.model` and `comparison.model` in the results of every run from now on (`null` for the mock provider; older results predate the field).
+
 ### 13.3b Completeness is enforced in code, not by the model
 
 A live run once surfaced 10 of the 88 matching CVEs for T1 because the loop passed the model's own `max_results` to

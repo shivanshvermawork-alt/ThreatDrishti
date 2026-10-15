@@ -113,6 +113,32 @@ def write_results(results: dict, out_dir: Path) -> None:
     )
 
 
+LATEST = runner.RESULTS_DIR / "comparison-latest.json"
+
+
+def update_latest(results: dict, out_dir: Path, latest: Path = LATEST) -> str:
+    """Write ``comparison-latest.json``: the comparison block plus ``source_results``, the results file
+    it was copied from. A pipeline-test (mock) comparison never replaces a measured (live) one, and a
+    run written outside ``evaluation/results`` never becomes the latest."""
+    comparison = results["comparison"]
+    source = out_dir / "results.json"
+    if not source.resolve().is_relative_to(runner.RESULTS_DIR.resolve()):
+        return "comparison-latest.json not updated: this run was written outside evaluation/results"
+    if latest.is_file():
+        try:
+            current = json.loads(latest.read_text(encoding="utf-8"))
+        except ValueError:
+            current = {}
+        if current.get("status") == "measured" and comparison["status"] != "measured":
+            return (
+                "comparison-latest.json kept: it holds a measured (live) comparison and this one is a "
+                "pipeline test; delete the file first to replace it"
+            )
+    declared = {**comparison, "source_results": source.resolve().relative_to(REPO_ROOT).as_posix()}
+    latest.write_text(json.dumps(declared, indent=2) + chr(10), encoding="utf-8")
+    return f"comparison-latest.json updated (source: {declared['source_results']})"
+
+
 def command_run(args: argparse.Namespace) -> int:
     config = runner.RunConfig(
         source=args.source,
@@ -158,9 +184,7 @@ def command_run(args: argparse.Namespace) -> int:
 
     write_results(results, out_dir)
     if results.get("comparison") and not results["run"]["failed_targets"]:
-        (runner.RESULTS_DIR / "comparison-latest.json").write_text(
-            json.dumps(results["comparison"], indent=2) + chr(10), encoding="utf-8"
-        )
+        print(update_latest(results, out_dir))
     agg = results["aggregate"]
     print(
         f"\nmicro precision {report.fmt_ratio(agg['precision'])}  recall {report.fmt_ratio(agg['recall'])}  "

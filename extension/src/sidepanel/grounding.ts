@@ -18,6 +18,7 @@ export interface ComparisonData {
   status?: string; // "measured" | "pipeline test" | "not available"
   stamp?: string | null;
   provider?: string;
+  model?: string | null;
   runs?: number;
   fixtures?: string;
   started_at?: string;
@@ -77,7 +78,7 @@ export function groundingView(data: ComparisonData | null | undefined): Groundin
   return {
     available: true,
     headline: "Why grounding matters",
-    provenance: `Measured on ${data.fixtures ?? "unknown fixtures"}, ${data.runs ?? "?"} run(s) per target, provider ${data.provider ?? "unknown"}, ${date}.`,
+    provenance: `Measured on ${data.fixtures ?? "unknown fixtures"}, ${data.runs ?? "?"} run(s) per target, provider ${data.provider ?? "unknown"}${data.model ? ` (${data.model})` : ""}, ${date}.`,
     stamp: data.stamp ?? null,
     rows,
     note:

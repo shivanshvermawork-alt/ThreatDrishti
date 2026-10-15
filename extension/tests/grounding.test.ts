@@ -12,6 +12,20 @@ const arm = (fab: number | null, inap: number | null, app: number | null, recall
 });
 
 describe("grounding panel data", () => {
+  it("names the model when the comparison records it", () => {
+    const view = groundingView({
+      status: "measured",
+      provider: "gemini",
+      model: "gemini-test-model",
+      runs: 1,
+      fixtures: "5 synthetic fixtures",
+      started_at: "2026-10-20T08:00:00+00:00",
+      arms: { unguarded: { status: "measured" }, grounded: { status: "measured" } },
+      overall: { unguarded: arm(0.1, 0.2, 0.7, 0.5), grounded: arm(0, 0, 1, 1) },
+    });
+    assert.match(view.provenance, /provider gemini \(gemini-test-model\), 2026-10-20/);
+  });
+
   it("shows provenance and both arms for a measured live comparison", () => {
     const view = groundingView({
       status: "measured",

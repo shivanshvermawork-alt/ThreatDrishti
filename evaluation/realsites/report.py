@@ -74,7 +74,7 @@ def render_md(results: dict[str, Any]) -> str:
         "",
         f"**{results['stamp'].upper()}**",
         "",
-        f"- Started {run['started_at']} UTC; provider `{run['provider']}`; telemetry source `{run['telemetry_source']}`; "
+        f"- Started {run['started_at']} UTC; provider `{run['provider']}`{' (model ' + run['model'] + ')' if run.get('model') else ''}; telemetry source `{run['telemetry_source']}`; "
         f"NVD snapshot `{run['nvd_snapshot']}`.",
         f"- {run['recon']}.",
         "- Every site was listed with `owner_permission` of `own` or `explicit_permission_testing_site`; "

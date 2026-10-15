@@ -133,6 +133,7 @@ def build(
     expected_counts: dict[str, int],
     started_at: str,
     fixtures_synthetic: bool,
+    model: str | None = None,
 ) -> dict[str, Any]:
     """The ``comparison`` block of results.json."""
     mock = provider == "mock"
@@ -142,6 +143,7 @@ def build(
         "status": "pipeline test" if mock else "measured",
         "stamp": MOCK_STAMP if mock else None,
         "provider": provider,
+        "model": model,  # the Gemini model configured for the run (None for the mock provider)
         "runs": repeat,
         "targets": targets,
         "started_at": started_at,

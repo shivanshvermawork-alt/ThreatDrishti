@@ -333,7 +333,14 @@ def fig_hallucination(results: dict[str, Any], out: Path, name: str, commit: str
     return path
 
 
-def fig_comparison(results: dict[str, Any], out: Path, name: str, commit: str) -> Path:
+def fig_comparison(
+    results: dict[str, Any],
+    out: Path,
+    name: str,
+    commit: str,
+    comparison_run: dict[str, Any] | None = None,
+    comparison_name: str | None = None,
+) -> Path:
     """Fabricated / inapplicable / applicable shares for the two arms, and recall."""
     comparison = results.get("comparison")
     fig, ax = plt.subplots(figsize=(7, 4.2))
@@ -396,6 +403,8 @@ def fig_comparison(results: dict[str, Any], out: Path, name: str, commit: str) -
         title="Grounded vs unguarded",
     )
     path = out / "fig_comparison.png"
+    if comparison_run is not None:  # stamped and footed by the run the comparison really came from
+        results, name = comparison_run, comparison_name or name
     comp_stamp = (comparison or {}).get("stamp")
     if comp_stamp and not is_mock(
         results
@@ -478,9 +487,40 @@ def placeholders(results: dict[str, Any]) -> list[tuple[str, str, str]]:
 # --------------------------------------------------------------------------- driver
 
 
-def generate(results_dir: Path, out: Path, docs: Path | None = None) -> list[Path]:
+def with_latest_comparison(
+    results: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any] | None, str | None]:
+    """Swap in the comparison of ``comparison-latest.json`` (the live Gemini run when there is one).
+
+    Returns (results, the results file the comparison came from, its folder name). Everything else in
+    ``results`` (scores, determinism, adversarial) stays that of the run being reported.
+    """
+    found = claims.latest_comparison()
+    if found is None:
+        return results, None, None
+    comparison, source, declared = found
+    merged = {**results, "comparison": comparison, "comparison_source": declared}
+    return merged, source, Path(declared).parent.name
+
+
+def generate(
+    results_dir: Path,
+    out: Path,
+    docs: Path | None = None,
+    *,
+    use_latest_comparison: bool = True,
+) -> list[Path]:
+    """Figures, tables, placeholders and (with ``docs``) the claims table of one results folder.
+
+    The comparison part comes from ``comparison-latest.json`` (the live Gemini run when there is one)
+    unless ``use_latest_comparison`` is false, which uses the comparison inside the run itself.
+    """
     results = load(results_dir)
     name = results_dir.name
+    comparison_run: dict[str, Any] | None = None
+    comparison_name: str | None = None
+    if use_latest_comparison:
+        results, comparison_run, comparison_name = with_latest_comparison(results)
     commit = git_commit()
     out.mkdir(parents=True, exist_ok=True)
     written: list[Path] = [
@@ -488,7 +528,7 @@ def generate(results_dir: Path, out: Path, docs: Path | None = None) -> list[Pat
         fig_metrics(results, out, name, commit),
         fig_latency(results, out, name, commit),
         fig_hallucination(results, out, name, commit),
-        fig_comparison(results, out, name, commit),
+        fig_comparison(results, out, name, commit, comparison_run, comparison_name),
     ]
     for table_name, (header, rows) in tables(results).items():
         write_table(out, table_name, header, rows)
@@ -525,6 +565,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("results_dir", type=Path, help="a directory containing results.json")
     parser.add_argument("--out", type=Path, default=REPO_ROOT / "docs" / "report_assets")
     parser.add_argument(
+        "--own-comparison",
+        action="store_true",
+        help="use the comparison inside results_dir instead of comparison-latest.json",
+    )
+    parser.add_argument(
         "--docs",
         type=Path,
         default=REPO_ROOT / "docs",
@@ -537,7 +582,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    for path in generate(args.results_dir, args.out, args.docs):
+    for path in generate(
+        args.results_dir, args.out, args.docs, use_latest_comparison=not args.own_comparison
+    ):
         print(f"wrote {path}")
     return 0
 

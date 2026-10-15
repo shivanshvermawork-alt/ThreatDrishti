@@ -97,6 +97,11 @@ def hallucination(r: dict[str, Any]) -> Result:
         without = (
             f"; without the gate: {_pct(unguarded['fabricated_rate']['mean'])} fabricated, "
             f"{_pct(unguarded['inapplicable_rate']['mean'])} inapplicable over {comp['runs']} run(s)"
+            + (
+                f" (comparison from {r['comparison_source']}, {comp['provider']} provider)"
+                if r.get("comparison_source")
+                else ""
+            )
         )
     elif base.get("status") == "measured":
         without = f"; without the gate: {_pct(base.get('hallucination_rate'))}"
@@ -252,6 +257,20 @@ def backport_t6(_results: dict[str, Any]) -> Result:
         f"observation only, captured {doc['captured_on']}: T6 has no asserted ground truth "
         "(to be verified against the distribution's security tracker), so no precision or recall exists",
     )
+
+
+def latest_comparison() -> tuple[dict[str, Any], dict[str, Any], str] | None:
+    """(comparison block, the results file it was copied from, that file's path) of
+    ``comparison-latest.json``, or None when it is missing, declares no source or disagrees with it."""
+    try:
+        latest = json.loads((RESULTS_ROOT / "comparison-latest.json").read_text(encoding="utf-8"))
+        declared = str(latest.pop("source_results"))
+        source = json.loads((HERE.parent / declared).read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError):
+        return None
+    if source.get("comparison") != latest:
+        return None
+    return latest, source, declared
 
 
 def latest_real_sites() -> Path | None:

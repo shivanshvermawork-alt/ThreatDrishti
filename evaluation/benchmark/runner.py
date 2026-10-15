@@ -231,6 +231,13 @@ def settings_for(config: RunConfig) -> Settings:
     return settings
 
 
+def model_for(config: RunConfig) -> str | None:
+    """The model name a run uses (the configured Gemini model), recorded in the results metadata."""
+    if config.provider != "gemini":
+        return None
+    return str(settings_for(config).gemini_model)
+
+
 async def run_one(
     engine: Engine,
     config: RunConfig,
@@ -619,6 +626,7 @@ def assemble(
             expected_counts={t: expected_counts[t] for t in done if t in expected_counts},
             started_at=started_at.isoformat(),
             fixtures_synthetic=config.source == "fixture",
+            model=model_for(config),
         )
         if config.compare and any(t in b_runs for t in done)
         else None
@@ -637,6 +645,7 @@ def assemble(
             else "live model run: findings are decided by the matcher and gate, not the model",
             "source": config.source,
             "provider": config.provider,
+            "model": model_for(config),
             "compare": config.compare,
             "repeat": max(1, config.repeat),
             "partial": partial,

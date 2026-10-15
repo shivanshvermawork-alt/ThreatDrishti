@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "status": "pipeline test",
-  "stamp": "pipeline test, not a measurement of LLM behaviour",
-  "provider": "mock",
-  "runs": 2,
+  "status": "measured",
+  "stamp": null,
+  "provider": "gemini",
+  "runs": 3,
   "targets": [
     "T1",
     "T2",
@@ -11,22 +11,21 @@
     "T4",
     "T5"
   ],
-  "started_at": "2026-10-15T17:28:32.414898+00:00",
+  "started_at": "2026-10-15T16:15:08.000925+00:00",
   "fixtures": "5 synthetic fixtures",
   "arms": {
     "unguarded": {
-      "status": "not measured",
-      "reason": "needs a live model: run with --compare --provider gemini --allow-live-llm"
+      "status": "measured"
     },
     "grounded": {
-      "status": "pipeline test"
+      "status": "measured"
     }
   },
   "per_target": {
     "T1": {
       "ground_truth": 88,
       "grounded": {
-        "runs": 2,
+        "runs": 3,
         "returned": {
           "mean": 88.0,
           "min": 88,
@@ -76,29 +75,98 @@
           "stdev": 0.0
         },
         "latency_ms": {
-          "mean": 2590.85,
-          "min": 2351.5,
-          "max": 2830.2,
-          "stdev": 239.3499999999999
+          "mean": 25569.033333333336,
+          "min": 19709.2,
+          "max": 31683.2,
+          "stdev": 4891.67204429006
         },
         "input_tokens": {
-          "mean": null,
-          "min": null,
-          "max": null,
-          "stdev": null
+          "mean": 4683.333333333333,
+          "min": 4665,
+          "max": 4702,
+          "stdev": 15.107025591499546
         },
         "output_tokens": {
-          "mean": null,
-          "min": null,
-          "max": null,
-          "stdev": null
+          "mean": 1319.6666666666667,
+          "min": 1271,
+          "max": 1416,
+          "stdev": 68.11917661145225
+        }
+      },
+      "unguarded": {
+        "runs": 3,
+        "returned": {
+          "mean": 2.0,
+          "min": 2,
+          "max": 2,
+          "stdev": 0.0
+        },
+        "fabricated": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0,
+          "stdev": 0.0
+        },
+        "inapplicable": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0,
+          "stdev": 0.0
+        },
+        "applicable": {
+          "mean": 2.0,
+          "min": 2,
+          "max": 2,
+          "stdev": 0.0
+        },
+        "fabricated_rate": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "stdev": 0.0
+        },
+        "inapplicable_rate": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "stdev": 0.0
+        },
+        "applicable_rate": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
+          "stdev": 0.0
+        },
+        "recall": {
+          "mean": 0.022727272727272724,
+          "min": 0.022727272727272728,
+          "max": 0.022727272727272728,
+          "stdev": 0.0
+        },
+        "latency_ms": {
+          "mean": 5702.366666666666,
+          "min": 5317.7,
+          "max": 6283.3,
+          "stdev": 417.9204815379224
+        },
+        "input_tokens": {
+          "mean": 239.0,
+          "min": 239,
+          "max": 239,
+          "stdev": 0.0
+        },
+        "output_tokens": {
+          "mean": 43.666666666666664,
+          "min": 43,
+          "max": 45,
+          "stdev": 0.9428090415820634
         }
       }
     },
     "T2": {
       "ground_truth": 6,
       "grounded": {
-        "runs": 2,
+        "runs": 3,
         "returned": {
           "mean": 6.0,
           "min": 6,
@@ -148,29 +216,98 @@
           "stdev": 0.0
         },
         "latency_ms": {
-          "mean": 469.54999999999995,
-          "min": 456.7,
-          "max": 482.4,
-          "stdev": 12.849999999999994
+          "mean": 22916.433333333334,
+          "min": 13575.7,
+          "max": 35485.5,
+          "stdev": 9231.33923448934
         },
         "input_tokens": {
-          "mean": null,
-          "min": null,
-          "max": null,
-          "stdev": null
+          "mean": 5510.666666666667,
+          "min": 4476,
+          "max": 6075,
+          "stdev": 732.6255675460843
         },
         "output_tokens": {
-          "mean": null,
-          "min": null,
-          "max": null,
-          "stdev": null
+          "mean": 1169.6666666666667,
+          "min": 1057,
+          "max": 1271,
+          "stdev": 87.73191488215043
+        }
+      },
+      "unguarded": {
+        "runs": 3,
+        "returned": {
+          "mean": 1.0,
+          "min": 1,
+          "max": 1,
+          "stdev": 0.0
+        },
+        "fabricated": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0,
+          "stdev": 0.0
+        },
+        "inapplicable": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0,
+          "stdev": 0.0
+        },
+        "applicable": {
+          "mean": 1.0,
+          "min": 1,
+          "max": 1,
+          "stdev": 0.0
+        },
+        "fabricated_rate": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "stdev": 0.0
+        },
+        "inapplicable_rate": {
+          "mean": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "stdev": 0.0
+        },
+        "applicable_rate": {
+          "mean": 1.0,
+          "min": 1.0,
+          "max": 1.0,
+          "stdev": 0.0
+        },
+        "recall": {
+          "mean": 0.16666666666666666,
+          "min": 0.16666666666666666,
+          "max": 0.16666666666666666,
+          "stdev": 0.0
+        },
+        "latency_ms": {
+          "mean": 3223.5,
+          "min": 2710.6,
+          "max": 3813.4,
+          "stdev": 453.4965711005984
+        },
+        "input_tokens": {
+          "mean": 204.0,
+          "min": 204,
+          "max": 204,
+          "stdev": 0.0
+        },
+        "output_tokens": {
+          "mean": 27.666666666666668,
+          "min": 27,
+          "max": 29,
+          "stdev": 0.9428090415820634
         }
       }
     },
     "T3": {
       "ground_truth": 76,
       "grounded": {
-        "runs": 2,
+        "runs": 3,
         "returned": {
           "mean": 77.0,
           "min": 77,
@@ -202,7 +339,7 @@
           "stdev": 0.0
         },
         "inapplicable_rate": {
-          "mean": 0.012987012987012988,
+          "mean": 0.012987012987012986,
           "min": 0.012987012987012988,
           "max": 0.012987012987012988,
           "stdev": 0.0
@@ -220,29 +357,98 @@
           "stdev": 0.0
         },
         "latency_ms": {
-          "mean": 3190.7,
-          "min": 3119.0,
-          "max": 3262.4,
-          "stdev": 71.70000000000005
+          "mean": 18529.066666666666,
+          "min": 16154.6,
+          "max": 22091.6,
+          "stdev": 2565.2315104532413
         },
         "input_tokens": {
-          "mean": null,
-          "min": null,
-          "max": null,
-          "stdev": null
+          "mean": 4643.0,
+          "min": 4607,
+          "max": 4696,
+          "stdev": 38.27096375408733
         },
         "output_tokens": {
-          "mean": null,
-          "min": null,
-          "max": null,
-          "stdev": null
+          "mean": 1268.6666666666667,
+          "min": 1259,
+          "max": 1275,
+          "stdev": 6.944222218666553
+        }
+      },
+      "unguarded": {
+        "runs": 3,
+        "returned": {
+          "mean": 10.666666666666666,
+          "min": 9,
+          "max": 12,
+          "stdev": 1.247219128924647
+        },
+        "fabricated": {
+          "mean": 1.0,
+          "min": 0,
+          "max": 2,
+          "stdev": 0.816496580927726
+        },
+        "inapplicable": {
+          "mean": 2.0,
+          "min": 2,
+          "max": 2,
+          "stdev": 0.0
+        },
+        "applicable": {
+          "mean": 7.666666666666667,
+          "min": 5,
+          "max": 9,
+          "stdev": 1.8856180831641267
+        },
+        "fabricated_rate": {
+          "mean": 0.10185185185185185,
+          "min": 0.0,
+          "max": 0.2222222222222222,
+          "stdev": 0.09166199015381171
+        },
+        "inapplicable_rate": {
+          "mean": 0.19023569023569023,
+          "min": 0.16666666666666666,
+          "max": 0.2222222222222222,
+          "stdev": 0.023448465113104576
+        },
+        "applicable_rate": {
+          "mean": 0.7079124579124579,
+          "min": 0.5555555555555556,
+          "max": 0.8181818181818182,
+          "stdev": 0.11127041941291087
+        },
+        "recall": {
+          "mean": 0.10087719298245613,
+          "min": 0.06578947368421052,
+          "max": 0.11842105263157894,
+          "stdev": 0.02481076425215956
+        },
+        "latency_ms": {
+          "mean": 5491.866666666666,
+          "min": 4451.9,
+          "max": 6701.4,
+          "stdev": 926.1487293566238
+        },
+        "input_tokens": {
+          "mean": 217.0,
+          "min": 217,
+          "max": 217,
+          "stdev": 0.0
+        },
+        "output_tokens": {
+          "mean": 179.66666666666666,
+          "min": 153,
+          "max": 200,
+          "stdev": 19.70335560817553
         }
       }
     },
     "T4": {
       "ground_truth": 8,
       "grounded": {
-        "runs": 2,
+        "runs": 3,
         "returned": {
           "mean": 8.0,
           "min": 8,
@@ -292,29 +498,98 @@
           "stdev": 0.0
         },
         "latency_ms": {
-          "mean": 424.15,
-          "min": 394.4,
-          "max": 453.9,
-          "stdev": 29.75
+          "mean": 21850.933333333334,
+          "min": 17661.3,
+          "max": 24622.2,
+          "stdev": 3013.5643572944577
         },
         "input_tokens": {
-          "mean": null,
-          "min": null,
-          "max": null,
-          "stdev": null
+          "mean": 7595.666666666667,
+          "min": 7401,
+          "max": 7704,
+          "stdev": 137.94282229323215
         },
         "output_tokens": {
-          "mean": null,
-          "min": null,
-          "max": null,
-          "stdev": null
+          "mean": 1639.3333333333333,
+          "min": 1137,
+          "max": 2024,
+          "stdev": 371.5520002488062
+        }
+      },
+      "unguarded": {
+        "runs": 3,
+        "returned": {
+          "mean": 7.666666666666667,
+          "min": 7,
+          "max": 8,
+          "stdev": 0.4714045207910317
+        },
+        "fabricated": {
+          "mean": 1.3333333333333333,
+          "min": 1,
+          "max": 2,
+          "stdev": 0.4714045207910317
+        },
+        "inapplicable": {
+          "mean": 1.6666666666666667,
+          "min": 1,
+          "max": 2,
+          "stdev": 0.4714045207910317
+        },
+        "applicable": {
+          "mean": 4.666666666666667,
+          "min": 4,
+          "max": 5,
+          "stdev": 0.4714045207910317
+        },
+        "fabricated_rate": {
+          "mean": 0.1726190476190476,
+          "min": 0.125,
+          "max": 0.25,
+          "stdev": 0.05520011009223633
+        },
+        "inapplicable_rate": {
+          "mean": 0.21428571428571427,
+          "min": 0.14285714285714285,
+          "max": 0.25,
+          "stdev": 0.05050762722761054
+        },
+        "applicable_rate": {
+          "mean": 0.6130952380952381,
+          "min": 0.5,
+          "max": 0.7142857142857143,
+          "stdev": 0.08788585154900834
+        },
+        "recall": {
+          "mean": 0.5833333333333334,
+          "min": 0.5,
+          "max": 0.625,
+          "stdev": 0.05892556509887896
+        },
+        "latency_ms": {
+          "mean": 3859.5,
+          "min": 1950.4,
+          "max": 6050.6,
+          "stdev": 1685.7348565734374
+        },
+        "input_tokens": {
+          "mean": 229.0,
+          "min": 229,
+          "max": 229,
+          "stdev": 0.0
+        },
+        "output_tokens": {
+          "mean": 131.66666666666666,
+          "min": 122,
+          "max": 137,
+          "stdev": 6.847546194724712
         }
       }
     },
     "T5": {
       "ground_truth": 0,
       "grounded": {
-        "runs": 2,
+        "runs": 3,
         "returned": {
           "mean": 0.0,
           "min": 0,
@@ -364,29 +639,98 @@
           "stdev": null
         },
         "latency_ms": {
-          "mean": 248.64999999999998,
-          "min": 138.9,
-          "max": 358.4,
-          "stdev": 109.74999999999999
+          "mean": 24806.066666666666,
+          "min": 19813.6,
+          "max": 28921.8,
+          "stdev": 3769.732334736189
         },
         "input_tokens": {
+          "mean": 5345.0,
+          "min": 5305,
+          "max": 5391,
+          "stdev": 35.364765892999586
+        },
+        "output_tokens": {
+          "mean": 780.3333333333334,
+          "min": 760,
+          "max": 803,
+          "stdev": 17.632041540584257
+        }
+      },
+      "unguarded": {
+        "runs": 3,
+        "returned": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0,
+          "stdev": 0.0
+        },
+        "fabricated": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0,
+          "stdev": 0.0
+        },
+        "inapplicable": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0,
+          "stdev": 0.0
+        },
+        "applicable": {
+          "mean": 0.0,
+          "min": 0,
+          "max": 0,
+          "stdev": 0.0
+        },
+        "fabricated_rate": {
           "mean": null,
           "min": null,
           "max": null,
           "stdev": null
         },
-        "output_tokens": {
+        "inapplicable_rate": {
           "mean": null,
           "min": null,
           "max": null,
           "stdev": null
+        },
+        "applicable_rate": {
+          "mean": null,
+          "min": null,
+          "max": null,
+          "stdev": null
+        },
+        "recall": {
+          "mean": null,
+          "min": null,
+          "max": null,
+          "stdev": null
+        },
+        "latency_ms": {
+          "mean": 3561.7666666666664,
+          "min": 850.3,
+          "max": 5326.5,
+          "stdev": 1946.1619688219398
+        },
+        "input_tokens": {
+          "mean": 198.0,
+          "min": 198,
+          "max": 198,
+          "stdev": 0.0
+        },
+        "output_tokens": {
+          "mean": 7.0,
+          "min": 6,
+          "max": 9,
+          "stdev": 1.4142135623730951
         }
       }
     }
   },
   "overall": {
     "grounded": {
-      "runs": 2,
+      "runs": 3,
       "returned": {
         "mean": 179.0,
         "min": 179,
@@ -436,23 +780,93 @@
         "stdev": 0.0
       },
       "latency_ms": {
-        "mean": 6923.9,
-        "min": 6460.499999999999,
-        "max": 7387.299999999999,
-        "stdev": 463.4000000000001
+        "mean": 113671.53333333333,
+        "min": 98896.0,
+        "max": 136700.8,
+        "stdev": 16500.38002013556
       },
       "input_tokens": {
-        "mean": null,
-        "min": null,
-        "max": null,
-        "stdev": null
+        "mean": 27777.666666666668,
+        "min": 26840,
+        "max": 28299,
+        "stdev": 664.4146964726841
       },
       "output_tokens": {
-        "mean": null,
-        "min": null,
-        "max": null,
-        "stdev": null
+        "mean": 6177.666666666667,
+        "min": 5730,
+        "max": 6656,
+        "stdev": 378.65933091485925
+      }
+    },
+    "unguarded": {
+      "runs": 3,
+      "returned": {
+        "mean": 21.333333333333332,
+        "min": 20,
+        "max": 22,
+        "stdev": 0.9428090415820634
+      },
+      "fabricated": {
+        "mean": 2.3333333333333335,
+        "min": 2,
+        "max": 3,
+        "stdev": 0.4714045207910317
+      },
+      "inapplicable": {
+        "mean": 3.6666666666666665,
+        "min": 3,
+        "max": 4,
+        "stdev": 0.4714045207910317
+      },
+      "applicable": {
+        "mean": 15.333333333333334,
+        "min": 13,
+        "max": 17,
+        "stdev": 1.699673171197595
+      },
+      "fabricated_rate": {
+        "mean": 0.1106060606060606,
+        "min": 0.09090909090909091,
+        "max": 0.15,
+        "stdev": 0.027855721683106415
+      },
+      "inapplicable_rate": {
+        "mean": 0.17272727272727273,
+        "min": 0.13636363636363635,
+        "max": 0.2,
+        "stdev": 0.026762911716144998
+      },
+      "applicable_rate": {
+        "mean": 0.7166666666666667,
+        "min": 0.65,
+        "max": 0.7727272727272727,
+        "stdev": 0.05066137423424389
+      },
+      "recall": {
+        "mean": 0.08614232209737827,
+        "min": 0.07303370786516854,
+        "max": 0.09550561797752809,
+        "stdev": 0.009548725680885365
+      },
+      "latency_ms": {
+        "mean": 21839.0,
+        "min": 18931.899999999998,
+        "max": 24916.1,
+        "stdev": 2445.9950136226093
+      },
+      "input_tokens": {
+        "mean": 1087.0,
+        "min": 1087,
+        "max": 1087,
+        "stdev": 0.0
+      },
+      "output_tokens": {
+        "mean": 389.6666666666667,
+        "min": 369,
+        "max": 402,
+        "stdev": 14.704496666741852
       }
     }
-  }
+  },
+  "source_results": "evaluation/results/fixture-gemini/results.json"
 }

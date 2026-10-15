@@ -967,7 +967,8 @@ class TestReportAssets:
         claims_file = REPO / "docs" / "CLAIMS_VS_EVIDENCE.md"
         if not (results_dir / "results.json").is_file() or not claims_file.is_file():
             pytest.skip("no committed results or claims file")
-        results = evaluation_report.load(results_dir)
+        # the comparison part is the latest one (the live run when there is one), as the generator does
+        results = evaluation_report.with_latest_comparison(evaluation_report.load(results_dir))[0]
         text = claims_file.read_text(encoding="utf-8").replace("\r\n", "\n")
         commit = re.search(r"at commit `([0-9a-f]+|unknown)`", text)
         assert commit, "the claims file does not name its commit"

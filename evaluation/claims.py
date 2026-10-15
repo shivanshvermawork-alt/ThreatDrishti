@@ -254,6 +254,39 @@ def backport_t6(_results: dict[str, Any]) -> Result:
     )
 
 
+def latest_real_sites() -> Path | None:
+    """The newest ``results/real-sites/<timestamp>/results.json``, if any."""
+    found = sorted((RESULTS_ROOT / "real-sites").glob("*/results.json"))
+    return found[-1] if found else None
+
+
+def real_sites(_results: dict[str, Any]) -> Result:
+    """C33: the newest real-site run (a separate, labelled evaluation; not part of the fixture benchmark)."""
+    latest = latest_real_sites()
+    if latest is None:
+        return (
+            "not measured",
+            NOT_MEASURED,
+            "no real-site run yet: copy evaluation/real_sites.example.yaml to real_sites.yaml and run "
+            "python evaluation/run_real_sites.py",
+        )
+    doc = json.loads(latest.read_text(encoding="utf-8"))
+    agg = doc["aggregate"]
+    out = agg["version_outcomes"]
+    cov = agg["coverage_sites_exposing_a_version"]
+    value = (
+        f"{agg['sites_scored']} of {agg['sites_listed']} sites scored; versions: "
+        f"{out['correct']} correct, {out['wrong']} wrong, {out['not_observed']} not observed, "
+        f"{out['missed']} missed; coverage "
+        + (f"{cov['sites']} of {cov['of']} sites" if cov else "n/a")
+    )
+    provider = doc["run"]["provider"]
+    scope = f"{doc['label']}; run {latest.parent.name}, {provider} provider, {doc['run']['telemetry_source']} telemetry"
+    if provider == "mock":
+        scope += "; pipeline test, not a measurement of LLM behaviour"
+    return (value, MEASURED, scope)
+
+
 CLAIMS: list[Claim] = [
     Claim("C01", "Review II target", "Composite score 0.874", "Define the composite, compute it from results.json.", composite),
     Claim("C02", "Review II target", "1.27 s triage latency", "`agent.elapsed_ms` per target in results.json (telemetry in, review cards out).", latency),
@@ -288,6 +321,7 @@ CLAIMS: list[Claim] = [
     Claim("C30", "SPEC 7.1", "T4 and T5 serve the real jQuery and Bootstrap files (official npm packages, hashes in a manifest), not stand-ins.", "`pytest backend/tests/test_vendor.py`", _tests("verified by test")),
     Claim("C31", "SPEC 7.1", "The hand-built fixtures differ from real server responses in specific, listed ways.", "`python -m evaluation.capture_real --source docker`; docs/FIXTURE_VS_REAL.md", fixture_vs_real),
     Claim("C32", "SPEC 7.2", "A distribution-packaged Apache (back-ported fixes) is reported against upstream version ranges; those reports are possible false positives that must be verified against the distribution's tracker.", "`python -m evaluation.backport_check --source docker`", backport_t6),
+    Claim("C33", "SPEC 7.3", "The pipeline reads versions and surfaces CVEs correctly on real sites whose true components are known.", "`python evaluation/run_real_sites.py` (needs your own sites file)", real_sites),
     Claim("C17", "SPEC 6", "The agent stops within 5 rounds and 20 tool calls.", "`agent.rounds` and `agent.tool_calls` in results.json.", rounds),
     Claim("C18", "SPEC 5.7", "Conditional matches (unobservable platform conditions) are disclosed, not hidden.", "`score.surfaced_conditional` in results.json.", conditional),
     Claim("C19", "SPEC 7", "The five Docker targets reproduce these results on real containers.", "`python evaluation\\run_benchmark.py --source docker` (needs Docker Desktop).", docker_run),

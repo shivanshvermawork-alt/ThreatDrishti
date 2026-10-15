@@ -24,6 +24,7 @@ select = [
 # there or in its test (every other rule is).
 "evaluation/**" = ["E501"]
 "backend/tests/test_benchmark.py" = ["E501"]
+"backend/tests/test_real_sites.py" = ["E501"]
 # imports the `nvd` fixture from test_agent_loop and re-declares it as a test argument
 "backend/tests/test_fixed_in.py" = ["F811"]
 "backend/tests/test_risk.py" = ["F811", "E501"]

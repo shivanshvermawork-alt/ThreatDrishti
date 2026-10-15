@@ -542,6 +542,42 @@ upstream releases, so a passive observer reading `Apache/2.4.52 (Ubuntu)` cannot
 `evaluation/results/docker-t6/`: every reported CVE is labelled "possible back-port false positive, unverified", and no precision or recall is
 computed. The compose file's other safety tests apply to T6 as well (loopback only, no privileges, no mounts).
 
+### 7.3 Real-site evaluation harness
+
+A separate, small evaluation on **real sites whose true components you know** (`python evaluation\run_real_sites.py`). It is not part of the fixture
+benchmark and its outputs are always labelled **"real sites, N sites, not a benchmark of arbitrary sites"**.
+
+- **Sites file.** `evaluation/real_sites.yaml` (git-ignored; copy `real_sites.example.yaml`): per site `name`, `url`, `owner_permission`,
+  `true_components` (`product` = a technology id of the fingerprint rules, `version`, `source_of_truth` such as "server config" or
+  "package.json"; `version: null` means hidden by design) and `notes`. `owner_permission` must be exactly `own` or
+  `explicit_permission_testing_site`; **any other value refuses the whole run** (exit code 4) before a single request. Two sites on one host are
+  refused (one request budget per site). The sites file is also the list of hosts the collector may contact.
+- **Telemetry, either source.** (a) `export`: telemetry the extension captured in the user's own browser, exported from the local database by
+  `python -m app.export_telemetry` (reads the audit log's already redacted `telemetry_received` rows, latest per host, writes
+  `evaluation/real-telemetry/<host>/telemetry.json`, git-ignored; reads only, contacts nothing). (b) `collector`: `evaluation/realsites/collector.py`,
+  outside `backend/app` (a test enforces that nothing in the backend imports it). It refuses any host, scheme or port not listed, **honours
+  robots.txt**, names itself in the User-Agent (`ThreatDrishtiAI-evaluation/1 (passive single GET ...; contact: ...)`), follows no redirect, keeps no
+  cookie, sends no body or query and caps the body at 1 MiB; its output is built like the extension's (allow-listed headers, cookie names only,
+  URLs without query tokens). **Decision:** the task asked for "never more than one request per site" and robots.txt compliance; reading robots.txt
+  is itself a request, so the hard cap is **two requests per site**: one `GET /robots.txt` and one GET of the page (never more than one page request).
+  robots.txt answering 5xx or 429, or unreachable, counts as disallowed (RFC 9309); 4xx counts as no restrictions. A site that disallows is listed
+  as skipped and never requested.
+- **Scoring** (`realsites/scoring.py`). Per true component: `correct` (version read equals the true version), `wrong` (an error), `not observed`
+  (true version known, none reported), `unknown correct` (hidden truth, none reported), `unverifiable` (hidden truth but a version was asserted),
+  `missed` (not detected). CVEs are compared with the independent oracle (raw NVD snapshot) for the **true** version: TP/FP/FN only for components
+  whose version was read correctly. CVEs surfaced for a **wrongly read** version are reported separately (how many, how many are outside the true
+  version's set). **Coverage** is the share of scored sites that expose at least one version. Detections the sites file does not declare are listed,
+  never scored. A server whose headers look like a distribution package (`(Ubuntu)`, `(Debian)`, `ubuntu`, `+deb`, `.el8` ...) is flagged and its
+  CVEs are called "possible back-port false positives, unverified". A site without telemetry (robots.txt, network error, nothing exported) is listed with
+  the reason and left out of every number. recon (crt.sh, exposure) is **not** consulted: neutral placeholder fixtures only.
+- **Outputs.** `evaluation/results/real-sites/<timestamp>/{results.json,results.md,telemetry/<site>.json}` with the usual stamping (a mock run is a
+  pipeline test; the verdicts come from the matcher and gate either way). The report generator writes `table_real_sites.md/.csv` from the newest
+  run, and `docs/CLAIMS_VS_EVIDENCE.md` (C33) reads it ("not measured" until a run exists). Those files contain the sites' names and URLs: look
+  before committing them.
+- Tests use invented hosts, fake transports and the synthetic CVE-2099-* snapshot (labelled), plus a local loopback server for the real transport:
+  permission refusal, host refusal, robots.txt, the request cap, scoring edge cases (wrong, hidden, not observed, missed, no oracle data), export,
+  and the safety contracts (`backend/tests/test_real_sites.py`).
+
 Shodan/Censys do not index private staging hosts, so exposure data comes from `evaluation/fixtures/<target>/`
 (Shodan InternetDB format, labelled synthetic); `python -m app.recon record` captures real data for a public host.
 

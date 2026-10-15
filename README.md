@@ -368,6 +368,11 @@ and browse a page that is in scope. The mock model drives the agent; no key is n
 powershell -ExecutionPolicy Bypass -File .\scripts\verify_all.ps1             # every check, one PASS/FAIL line each
 ```
 
+**Real sites** (your own, or a testing site that explicitly allows it): copy `evaluation\real_sites.example.yaml` to `evaluation\real_sites.yaml`,
+list the sites with their true components and `owner_permission`, then `python evaluationun_real_sites.py --dry-run` (no request) and
+`python evaluationun_real_sites.py` (robots.txt, then one GET per site; or `--telemetry-source export` after
+`python -m app.export_telemetry` from `backend\`). Results are labelled "real sites, N sites, not a benchmark of arbitrary sites" (SPEC 7.3).
+
 The CVE list is never up to the model: `nvd_cve_search` always returns every match for an observed product and version
 (the loop pages through it; `max_results` is internal), the model only sees a sample and the total, and a run whose findings
 do not equal the matcher's total is marked INCOMPLETE in the audit log and the panel (SPEC 13.3b).

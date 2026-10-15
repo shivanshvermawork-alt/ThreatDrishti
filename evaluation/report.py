@@ -29,6 +29,7 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from benchmark.report import COMPARISON_HEADER, comparison_rows, fmt_ratio  # noqa: E402
+from realsites import report as real_report  # noqa: E402
 
 try:
     from . import claims  # noqa: E402
@@ -492,6 +493,16 @@ def generate(results_dir: Path, out: Path, docs: Path | None = None) -> list[Pat
     for table_name, (header, rows) in tables(results).items():
         write_table(out, table_name, header, rows)
         written += [out / f"{table_name}.md", out / f"{table_name}.csv"]
+    latest = claims.latest_real_sites()
+    if latest is not None:  # a table of the newest real-site run; labelled with its site count
+        real = json.loads(latest.read_text(encoding="utf-8"))
+        write_table(out, "table_real_sites", real_report.HEADER, real_report.site_rows(real))
+        (out / "table_real_sites.md").write_text(
+            f"**{real['label']}** ({latest.parent.name})\n\n"
+            + (out / "table_real_sites.md").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        written += [out / "table_real_sites.md", out / "table_real_sites.csv"]
     rows = placeholders(results)
     with (out / "placeholders.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)

@@ -1,0 +1,36 @@
+# Sites to evaluate (copy this file to evaluation\real_sites.yaml; that copy is git-ignored).
+#
+# ONLY list sites you own, or a testing site whose owner explicitly allows testing.
+# owner_permission must be exactly "own" or "explicit_permission_testing_site"; anything else
+# refuses the whole run before any request is made. The collector requests ONLY the hosts listed
+# here: robots.txt, then one GET of the page (it honours robots.txt and names itself in the
+# User-Agent). Use the https address if the site redirects http to https (redirects are not followed).
+#
+# true_components: what is really deployed, with where you know it from. Use the technology ids of
+# backend/app/tools/data/tech_rules.json (nginx, apache_httpd, jquery, bootstrap, tomcat, php, ...).
+# version: null means "hidden by design / unknown to outsiders": the system must then report no version.
+#
+# The entries below are EXAMPLES with made-up values; replace them.
+contact: "you@example.com"   # shown in the collector's User-Agent so site owners can reach you
+
+sites:
+  - name: my-blog
+    url: "https://blog.example.com/"
+    owner_permission: own
+    true_components:
+      - product: nginx
+        version: "1.24.0"
+        source_of_truth: "server config (nginx -v on the host)"
+      - product: jquery
+        version: "3.6.0"
+        source_of_truth: "package.json of the theme"
+    notes: "example only"
+
+  - name: my-api-docs
+    url: "https://docs.example.com/"
+    owner_permission: own
+    true_components:
+      - product: nginx
+        version: null            # server_tokens off: the version is hidden on purpose
+        source_of_truth: "server config (hidden by design)"
+    notes: "example only: the system should report no nginx version here"

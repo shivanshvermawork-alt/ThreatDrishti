@@ -11,6 +11,9 @@ an independent ground truth, precision/recall, hallucination, a no-gate baseline
 # containers on 127.0.0.1 (needs Docker Desktop - see docker\README.md)
 .\.venv\Scripts\python.exe evaluation\run_benchmark.py --source docker
 
+# real sites you own (see real_sites.example.yaml; --dry-run makes no request; SPEC 7.3)
+.\.venv\Scripts\python.exe evaluationun_real_sites.py --dry-run
+
 # a real model, for the baseline comparison (calls the live API; you run this yourself)
 .\.venv\Scripts\python.exe evaluation\run_benchmark.py --provider gemini --allow-live-llm
 ```

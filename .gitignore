@@ -44,3 +44,7 @@ evaluation/results/verify-*/
 data/risk_snapshot/*.json
 data/risk_snapshot/*.json.tmp
 .backend.pid
+
+# Real-site evaluation: your private list of sites and the telemetry exported for them
+evaluation/real_sites.yaml
+evaluation/real-telemetry/

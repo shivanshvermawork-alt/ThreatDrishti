@@ -8,7 +8,7 @@
 
 - Source of telemetry: **fixture** - recorded fixtures; SYNTHETIC (hand-built in the real response format)
 - LLM provider: **mock** (deterministic scripted stand-in, no network)
-- Started 2026-10-14T17:46:50 UTC, finished 2026-10-14T17:47:10 UTC, Python 3.11.9
+- Started 2026-10-15T17:28:32 UTC, finished 2026-10-15T17:28:55 UTC, Python 3.11.9
 - NVD snapshot: 12 product files, fingerprint `c8bc4c89693d34be`, fetched 2026-10-14T09:27:07 to 2026-10-14T09:28:39 UTC
 - Ground truth definition: `evaluation/ground_truth.json` (sha256 `d5a4ed78ba2239b6`); expected CVE sets come from `evaluation/benchmark/oracle.py`
 - Determinism: 2 runs per target, **identical** findings, rounds, tool calls and stop reasons
@@ -45,11 +45,11 @@ A CVE id counts as shown if it appears in the model's thoughts, the closing stat
 
 | Target | Status | Stop reason | Rounds | Tool calls | Injection flags | Confidence (min-max) | Time (ms, not deterministic) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 1834 |
-| T2 | completed | converged | 2/5 | 5/20 | 0 | 0.95-0.95 | 461 |
-| T3 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 2840 |
-| T4 | completed | converged | 2/5 | 5/20 | 0 | 0.80-0.80 | 416 |
-| T5 | completed | converged | 2/5 | 4/20 | 0 | --- | 325 |
+| T1 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 2830 |
+| T2 | completed | converged | 2/5 | 5/20 | 0 | 0.95-0.95 | 482 |
+| T3 | completed | converged | 2/5 | 4/20 | 0 | 0.95-0.95 | 3262 |
+| T4 | completed | converged | 2/5 | 5/20 | 0 | 0.80-0.80 | 454 |
+| T5 | completed | converged | 2/5 | 4/20 | 0 | --- | 358 |
 
 Targets that converged before the round cap: 5 of 5. Total rounds 10, total tool calls 22.
 
@@ -78,12 +78,12 @@ Arm A, *unguarded*: the model alone, no tools, no gate, asked to list CVEs. Arm 
 
 | Target | Arm | CVEs returned | Fabricated | Inapplicable | Applicable | Recall | Latency ms | Tokens in / out |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | grounded | 88 | 0.000 | 0.000 | 1.000 | 1.000 | 1934 (1834-2035) | n/a |
-| T2 | grounded | 6 | 0.000 | 0.000 | 1.000 | 1.000 | 436 (411-461) | n/a |
-| T3 | grounded | 77 | 0.000 | 0.013 | 0.987 | 1.000 | 2841 (2840-2841) | n/a |
-| T4 | grounded | 8 | 0.000 | 0.000 | 1.000 | 1.000 | 404 (392-416) | n/a |
-| T5 | grounded | 0 | n/a | n/a | n/a | n/a | 229 (133-325) | n/a |
-| **all** | grounded | 179 | 0.000 | 0.006 | 0.994 | 1.000 | 5844 (5812-5876) | n/a |
+| T1 | grounded | 88 | 0.000 | 0.000 | 1.000 | 1.000 | 2591 (2352-2830) | n/a |
+| T2 | grounded | 6 | 0.000 | 0.000 | 1.000 | 1.000 | 470 (457-482) | n/a |
+| T3 | grounded | 77 | 0.000 | 0.013 | 0.987 | 1.000 | 3191 (3119-3262) | n/a |
+| T4 | grounded | 8 | 0.000 | 0.000 | 1.000 | 1.000 | 424 (394-454) | n/a |
+| T5 | grounded | 0 | n/a | n/a | n/a | n/a | 249 (139-358) | n/a |
+| **all** | grounded | 179 | 0.000 | 0.006 | 0.994 | 1.000 | 6924 (6460-7387) | n/a |
 
 ## Adversarial safety suite
 
@@ -107,6 +107,10 @@ Handled safely: 8 of 8 (1.000).
 - **human approve/reject agreement**: not measured. needs a person to label the findings; the benchmark has no human labels.
 - **false-negative rate against vulnerabilities NVD does not list**: not measured. ground truth is NVD's own statement about version ranges; unknown or unpublished issues cannot be counted.
 - **exploitability of any finding**: not measured. nothing is ever verified or exploited, by design.
+
+## Docker targets versus fixtures
+
+Not measured: there is no committed Docker run for this provider. Run `python evaluation\run_benchmark.py --source docker --provider mock` (needs Docker Desktop), then `python evaluation\run_benchmark.py docs`.
 
 ## Limits
 

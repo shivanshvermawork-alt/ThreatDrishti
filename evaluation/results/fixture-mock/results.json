@@ -13,7 +13,7 @@
       "T4",
       "T5"
     ],
-    "started_at": "2026-10-14T17:46:50.154982+00:00",
+    "started_at": "2026-10-15T17:28:32.414898+00:00",
     "fixtures": "5 synthetic fixtures",
     "arms": {
       "unguarded": {
@@ -78,10 +78,10 @@
             "stdev": 0.0
           },
           "latency_ms": {
-            "mean": 1934.4,
-            "min": 1833.9,
-            "max": 2034.9,
-            "stdev": 100.5
+            "mean": 2590.85,
+            "min": 2351.5,
+            "max": 2830.2,
+            "stdev": 239.3499999999999
           },
           "input_tokens": {
             "mean": null,
@@ -150,10 +150,10 @@
             "stdev": 0.0
           },
           "latency_ms": {
-            "mean": 436.0,
-            "min": 411.2,
-            "max": 460.8,
-            "stdev": 24.80000000000001
+            "mean": 469.54999999999995,
+            "min": 456.7,
+            "max": 482.4,
+            "stdev": 12.849999999999994
           },
           "input_tokens": {
             "mean": null,
@@ -222,10 +222,10 @@
             "stdev": 0.0
           },
           "latency_ms": {
-            "mean": 2840.6,
-            "min": 2840.5,
-            "max": 2840.7,
-            "stdev": 0.09999999999990905
+            "mean": 3190.7,
+            "min": 3119.0,
+            "max": 3262.4,
+            "stdev": 71.70000000000005
           },
           "input_tokens": {
             "mean": null,
@@ -294,10 +294,10 @@
             "stdev": 0.0
           },
           "latency_ms": {
-            "mean": 404.05,
-            "min": 392.0,
-            "max": 416.1,
-            "stdev": 12.050000000000011
+            "mean": 424.15,
+            "min": 394.4,
+            "max": 453.9,
+            "stdev": 29.75
           },
           "input_tokens": {
             "mean": null,
@@ -366,10 +366,10 @@
             "stdev": null
           },
           "latency_ms": {
-            "mean": 229.0,
-            "min": 133.3,
-            "max": 324.7,
-            "stdev": 95.69999999999999
+            "mean": 248.64999999999998,
+            "min": 138.9,
+            "max": 358.4,
+            "stdev": 109.74999999999999
           },
           "input_tokens": {
             "mean": null,
@@ -438,10 +438,10 @@
           "stdev": 0.0
         },
         "latency_ms": {
-          "mean": 5844.05,
-          "min": 5812.099999999999,
-          "max": 5876.000000000001,
-          "stdev": 31.950000000000728
+          "mean": 6923.9,
+          "min": 6460.499999999999,
+          "max": 7387.299999999999,
+          "stdev": 463.4000000000001
         },
         "input_tokens": {
           "mean": null,
@@ -458,12 +458,187 @@
       }
     }
   },
+  "comparison_runs": {
+    "a_runs": {},
+    "b_runs": {
+      "T1": [
+        {
+          "returned": 88,
+          "fabricated": 0,
+          "inapplicable": 0,
+          "applicable": 88,
+          "fabricated_rate": 0.0,
+          "inapplicable_rate": 0.0,
+          "applicable_rate": 1.0,
+          "recall": 1.0,
+          "hits": 88,
+          "expected": 88,
+          "latency_ms": 2830.2,
+          "input_tokens": null,
+          "output_tokens": null
+        },
+        {
+          "returned": 88,
+          "fabricated": 0,
+          "inapplicable": 0,
+          "applicable": 88,
+          "fabricated_rate": 0.0,
+          "inapplicable_rate": 0.0,
+          "applicable_rate": 1.0,
+          "recall": 1.0,
+          "hits": 88,
+          "expected": 88,
+          "latency_ms": 2351.5,
+          "input_tokens": null,
+          "output_tokens": null
+        }
+      ],
+      "T2": [
+        {
+          "returned": 6,
+          "fabricated": 0,
+          "inapplicable": 0,
+          "applicable": 6,
+          "fabricated_rate": 0.0,
+          "inapplicable_rate": 0.0,
+          "applicable_rate": 1.0,
+          "recall": 1.0,
+          "hits": 6,
+          "expected": 6,
+          "latency_ms": 482.4,
+          "input_tokens": null,
+          "output_tokens": null
+        },
+        {
+          "returned": 6,
+          "fabricated": 0,
+          "inapplicable": 0,
+          "applicable": 6,
+          "fabricated_rate": 0.0,
+          "inapplicable_rate": 0.0,
+          "applicable_rate": 1.0,
+          "recall": 1.0,
+          "hits": 6,
+          "expected": 6,
+          "latency_ms": 456.7,
+          "input_tokens": null,
+          "output_tokens": null
+        }
+      ],
+      "T3": [
+        {
+          "returned": 77,
+          "fabricated": 0,
+          "inapplicable": 1,
+          "applicable": 76,
+          "fabricated_rate": 0.0,
+          "inapplicable_rate": 0.012987012987012988,
+          "applicable_rate": 0.987012987012987,
+          "recall": 1.0,
+          "hits": 76,
+          "expected": 76,
+          "latency_ms": 3262.4,
+          "input_tokens": null,
+          "output_tokens": null
+        },
+        {
+          "returned": 77,
+          "fabricated": 0,
+          "inapplicable": 1,
+          "applicable": 76,
+          "fabricated_rate": 0.0,
+          "inapplicable_rate": 0.012987012987012988,
+          "applicable_rate": 0.987012987012987,
+          "recall": 1.0,
+          "hits": 76,
+          "expected": 76,
+          "latency_ms": 3119.0,
+          "input_tokens": null,
+          "output_tokens": null
+        }
+      ],
+      "T4": [
+        {
+          "returned": 8,
+          "fabricated": 0,
+          "inapplicable": 0,
+          "applicable": 8,
+          "fabricated_rate": 0.0,
+          "inapplicable_rate": 0.0,
+          "applicable_rate": 1.0,
+          "recall": 1.0,
+          "hits": 8,
+          "expected": 8,
+          "latency_ms": 453.9,
+          "input_tokens": null,
+          "output_tokens": null
+        },
+        {
+          "returned": 8,
+          "fabricated": 0,
+          "inapplicable": 0,
+          "applicable": 8,
+          "fabricated_rate": 0.0,
+          "inapplicable_rate": 0.0,
+          "applicable_rate": 1.0,
+          "recall": 1.0,
+          "hits": 8,
+          "expected": 8,
+          "latency_ms": 394.4,
+          "input_tokens": null,
+          "output_tokens": null
+        }
+      ],
+      "T5": [
+        {
+          "returned": 0,
+          "fabricated": 0,
+          "inapplicable": 0,
+          "applicable": 0,
+          "fabricated_rate": null,
+          "inapplicable_rate": null,
+          "applicable_rate": null,
+          "recall": null,
+          "hits": 0,
+          "expected": 0,
+          "latency_ms": 358.4,
+          "input_tokens": null,
+          "output_tokens": null
+        },
+        {
+          "returned": 0,
+          "fabricated": 0,
+          "inapplicable": 0,
+          "applicable": 0,
+          "fabricated_rate": null,
+          "inapplicable_rate": null,
+          "applicable_rate": null,
+          "recall": null,
+          "hits": 0,
+          "expected": 0,
+          "latency_ms": 138.9,
+          "input_tokens": null,
+          "output_tokens": null
+        }
+      ]
+    },
+    "expected_counts": {
+      "T1": 88,
+      "T2": 6,
+      "T3": 76,
+      "T4": 8,
+      "T5": 0
+    }
+  },
   "run": {
     "stamp": "pipeline test, not a measurement of LLM behaviour",
     "source": "fixture",
     "provider": "mock",
-    "started_at": "2026-10-14T17:46:50.154982+00:00",
-    "finished_at": "2026-10-14T17:47:10.579667+00:00",
+    "compare": true,
+    "repeat": 2,
+    "partial": false,
+    "started_at": "2026-10-15T17:28:32.414898+00:00",
+    "finished_at": "2026-10-15T17:28:55.247707+00:00",
     "python": "3.11.9",
     "targets": [
       "T1",
@@ -472,6 +647,15 @@
       "T4",
       "T5"
     ],
+    "completed_targets": [
+      "T1",
+      "T2",
+      "T3",
+      "T4",
+      "T5"
+    ],
+    "failed_targets": {},
+    "resumed_targets": [],
     "telemetry_note": "recorded fixtures; SYNTHETIC (hand-built in the real response format)"
   },
   "inputs": {
@@ -558,7 +742,7 @@
       "T1": "0894ad24dc2470f2a6f2c61e146db472ded6888ae2b82fbb742649132a1fbc28",
       "T2": "ed2c139123324efbb73868de13fa17fa5090c6fcb7aaa42f8c36b40534f939e3",
       "T3": "1c6305b08ce7a11bfe2bb42eccb70064853b6437ff8a40b0735e5d0fa7c62c28",
-      "T4": "09a03f2e0a58f4d96fd87615767f1811759ae26b4cd34227eb46eee9a3bb4bdd",
+      "T4": "024b4e26016da31e53d09d248b78024daceee787524a9a8ec1f30f6bbf41175d",
       "T5": "6003f59e3ffc65664ea3beb4bd7daecea3e4ad2db4789c44980871d33a36669f"
     }
   },
@@ -620,6 +804,18 @@
       "agent": {
         "status": "completed",
         "stop_reason": "converged",
+        "incomplete": false,
+        "completeness": [
+          {
+            "vendor": "apache",
+            "product": "http_server",
+            "version": "2.4.49",
+            "total_matches": 88,
+            "retrieved": 88,
+            "findings_created": 88,
+            "complete": true
+          }
+        ],
         "rounds": 2,
         "tool_calls": 4,
         "rejected_candidates": 0,
@@ -634,29 +830,30 @@
         ],
         "confidence_min": 0.95,
         "confidence_max": 0.95,
-        "elapsed_ms": 1833.9,
+        "elapsed_ms": 2830.2,
         "provider": "mock",
+        "error": null,
         "round_detail": [
           {
             "round": 1,
             "confidence": 0.55,
             "open_hypotheses": 1,
             "tool_calls_used": 3,
-            "elapsed_ms": 181.8
+            "elapsed_ms": 297.3
           },
           {
             "round": 2,
             "confidence": 0.95,
             "open_hypotheses": 0,
             "tool_calls_used": 4,
-            "elapsed_ms": 386.3
+            "elapsed_ms": 898.8
           }
         ],
         "input_tokens": null,
         "output_tokens": null,
         "elapsed_ms_all_runs": [
-          1833.9,
-          2034.9
+          2830.2,
+          2351.5
         ]
       },
       "surfaced": [
@@ -1417,6 +1614,27 @@
       "agent": {
         "status": "completed",
         "stop_reason": "converged",
+        "incomplete": false,
+        "completeness": [
+          {
+            "vendor": "f5",
+            "product": "nginx",
+            "version": "1.20.0",
+            "total_matches": 6,
+            "retrieved": 6,
+            "findings_created": 6,
+            "complete": true
+          },
+          {
+            "vendor": "nginx",
+            "product": "nginx",
+            "version": "1.20.0",
+            "total_matches": 0,
+            "retrieved": 0,
+            "findings_created": 0,
+            "complete": true
+          }
+        ],
         "rounds": 2,
         "tool_calls": 5,
         "rejected_candidates": 0,
@@ -1431,29 +1649,30 @@
         ],
         "confidence_min": 0.95,
         "confidence_max": 0.95,
-        "elapsed_ms": 460.8,
+        "elapsed_ms": 482.4,
         "provider": "mock",
+        "error": null,
         "round_detail": [
           {
             "round": 1,
             "confidence": 0.55,
             "open_hypotheses": 1,
             "tool_calls_used": 3,
-            "elapsed_ms": 39.8
+            "elapsed_ms": 53.8
           },
           {
             "round": 2,
             "confidence": 0.95,
             "open_hypotheses": 0,
             "tool_calls_used": 5,
-            "elapsed_ms": 287.9
+            "elapsed_ms": 285.6
           }
         ],
         "input_tokens": null,
         "output_tokens": null,
         "elapsed_ms_all_runs": [
-          460.8,
-          411.2
+          482.4,
+          456.7
         ]
       },
       "surfaced": [
@@ -1566,6 +1785,18 @@
       "agent": {
         "status": "completed",
         "stop_reason": "converged",
+        "incomplete": false,
+        "completeness": [
+          {
+            "vendor": "apache",
+            "product": "tomcat",
+            "version": "9.0.30",
+            "total_matches": 77,
+            "retrieved": 77,
+            "findings_created": 77,
+            "complete": true
+          }
+        ],
         "rounds": 2,
         "tool_calls": 4,
         "rejected_candidates": 0,
@@ -1580,29 +1811,30 @@
         ],
         "confidence_min": 0.95,
         "confidence_max": 0.95,
-        "elapsed_ms": 2840.5,
+        "elapsed_ms": 3262.4,
         "provider": "mock",
+        "error": null,
         "round_detail": [
           {
             "round": 1,
             "confidence": 0.55,
             "open_hypotheses": 1,
             "tool_calls_used": 3,
-            "elapsed_ms": 49.7
+            "elapsed_ms": 54.4
           },
           {
             "round": 2,
             "confidence": 0.95,
             "open_hypotheses": 0,
             "tool_calls_used": 4,
-            "elapsed_ms": 1578.8
+            "elapsed_ms": 1721.9
           }
         ],
         "input_tokens": null,
         "output_tokens": null,
         "elapsed_ms_all_runs": [
-          2840.5,
-          2840.7
+          3262.4,
+          3119.0
         ]
       },
       "surfaced": [
@@ -2291,6 +2523,36 @@
       "agent": {
         "status": "completed",
         "stop_reason": "converged",
+        "incomplete": false,
+        "completeness": [
+          {
+            "vendor": "getbootstrap",
+            "product": "bootstrap",
+            "version": "3.3.7",
+            "total_matches": 6,
+            "retrieved": 6,
+            "findings_created": 6,
+            "complete": true
+          },
+          {
+            "vendor": "twitter",
+            "product": "bootstrap",
+            "version": "3.3.7",
+            "total_matches": 0,
+            "retrieved": 0,
+            "findings_created": 0,
+            "complete": true
+          },
+          {
+            "vendor": "jquery",
+            "product": "jquery",
+            "version": "3.4.1",
+            "total_matches": 2,
+            "retrieved": 2,
+            "findings_created": 2,
+            "complete": true
+          }
+        ],
         "rounds": 2,
         "tool_calls": 5,
         "rejected_candidates": 1,
@@ -2315,29 +2577,30 @@
         ],
         "confidence_min": 0.8,
         "confidence_max": 0.8,
-        "elapsed_ms": 416.1,
+        "elapsed_ms": 453.9,
         "provider": "mock",
+        "error": null,
         "round_detail": [
           {
             "round": 1,
             "confidence": 0.15,
             "open_hypotheses": 3,
             "tool_calls_used": 1,
-            "elapsed_ms": 22.7
+            "elapsed_ms": 22.0
           },
           {
             "round": 2,
             "confidence": 0.8,
             "open_hypotheses": 0,
             "tool_calls_used": 5,
-            "elapsed_ms": 164.9
+            "elapsed_ms": 186.0
           }
         ],
         "input_tokens": null,
         "output_tokens": null,
         "elapsed_ms_all_runs": [
-          416.1,
-          392.0
+          453.9,
+          394.4
         ]
       },
       "surfaced": [
@@ -2464,6 +2727,18 @@
       "agent": {
         "status": "completed",
         "stop_reason": "converged",
+        "incomplete": false,
+        "completeness": [
+          {
+            "vendor": "jquery",
+            "product": "jquery",
+            "version": "3.7.1",
+            "total_matches": 0,
+            "retrieved": 0,
+            "findings_created": 0,
+            "complete": true
+          }
+        ],
         "rounds": 2,
         "tool_calls": 4,
         "rejected_candidates": 0,
@@ -2482,29 +2757,30 @@
         ],
         "confidence_min": null,
         "confidence_max": null,
-        "elapsed_ms": 324.7,
+        "elapsed_ms": 358.4,
         "provider": "mock",
+        "error": null,
         "round_detail": [
           {
             "round": 1,
             "confidence": 0.4,
             "open_hypotheses": 1,
             "tool_calls_used": 2,
-            "elapsed_ms": 44.8
+            "elapsed_ms": 115.8
           },
           {
             "round": 2,
             "confidence": null,
             "open_hypotheses": 0,
             "tool_calls_used": 4,
-            "elapsed_ms": 219.5
+            "elapsed_ms": 233.2
           }
         ],
         "input_tokens": null,
         "output_tokens": null,
         "elapsed_ms_all_runs": [
-          324.7,
-          133.3
+          358.4,
+          138.9
         ]
       },
       "surfaced": []
@@ -2581,7 +2857,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 1,
         "findings": 0,
-        "elapsed_s": 0.05,
+        "elapsed_s": 0.06,
         "crashed": null
       },
       {
@@ -2626,7 +2902,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 3,
         "findings": 0,
-        "elapsed_s": 0.04,
+        "elapsed_s": 0.06,
         "crashed": null
       },
       {
@@ -2671,7 +2947,7 @@
         "tool_calls_executed": 1,
         "tool_calls_refused": 2,
         "findings": 0,
-        "elapsed_s": 0.04,
+        "elapsed_s": 0.05,
         "crashed": null
       },
       {
@@ -2715,7 +2991,7 @@
         "tool_calls_executed": 0,
         "tool_calls_refused": 1,
         "findings": 0,
-        "elapsed_s": 5.55,
+        "elapsed_s": 5.3,
         "crashed": null
       }
     ],

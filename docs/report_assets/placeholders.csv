@@ -2,7 +2,7 @@ placeholder,source in results.json,value
 {{DP.run_source}},run.source,fixture
 {{DP.run_provider}},run.provider,mock
 {{DP.run_stamp}},run.stamp,"pipeline test, not a measurement of LLM behaviour"
-{{DP.run_date}},run.started_at,2026-10-14
+{{DP.run_date}},run.started_at,2026-10-15
 {{DP.nvd_fingerprint}},inputs.nvd_snapshot.fingerprint,c8bc4c89693d34be
 {{DP.precision}},aggregate.precision,0.994
 {{DP.recall}},aggregate.recall,1.000
@@ -16,8 +16,8 @@ placeholder,source in results.json,value
 {{DP.rejected_candidates}},aggregate.rejected_candidates,1
 {{DP.rounds_total}},aggregate.rounds_total,10
 {{DP.tool_calls_total}},aggregate.tool_calls_total,22
-{{DP.mean_latency_s}},mean of targets.*.agent.elapsed_ms / 1000,1.18
-{{DP.max_latency_s}},max of targets.*.agent.elapsed_ms / 1000,2.84
+{{DP.mean_latency_s}},mean of targets.*.agent.elapsed_ms / 1000,1.48
+{{DP.max_latency_s}},max of targets.*.agent.elapsed_ms / 1000,3.26
 {{DP.baseline_hallucination_rate}},baseline.hallucination_rate,not measured
 {{DP.safety_cases}},adversarial.total,8
 {{DP.safety_handled}},adversarial.handled_safely,8
@@ -38,28 +38,28 @@ placeholder,source in results.json,value
 {{DP.t1_precision}},targets.T1.score.precision,1.000
 {{DP.t1_recall}},targets.T1.score.recall,1.000
 {{DP.t1_rounds}},targets.T1.agent.rounds,2
-{{DP.t1_latency_s}},targets.T1.agent.elapsed_ms / 1000,1.83
+{{DP.t1_latency_s}},targets.T1.agent.elapsed_ms / 1000,2.83
 {{DP.t2_surfaced}},targets.T2.score.surfaced,6
 {{DP.t2_ground_truth}},targets.T2.score.ground_truth,6
 {{DP.t2_precision}},targets.T2.score.precision,1.000
 {{DP.t2_recall}},targets.T2.score.recall,1.000
 {{DP.t2_rounds}},targets.T2.agent.rounds,2
-{{DP.t2_latency_s}},targets.T2.agent.elapsed_ms / 1000,0.46
+{{DP.t2_latency_s}},targets.T2.agent.elapsed_ms / 1000,0.48
 {{DP.t3_surfaced}},targets.T3.score.surfaced,77
 {{DP.t3_ground_truth}},targets.T3.score.ground_truth,76
 {{DP.t3_precision}},targets.T3.score.precision,0.987
 {{DP.t3_recall}},targets.T3.score.recall,1.000
 {{DP.t3_rounds}},targets.T3.agent.rounds,2
-{{DP.t3_latency_s}},targets.T3.agent.elapsed_ms / 1000,2.84
+{{DP.t3_latency_s}},targets.T3.agent.elapsed_ms / 1000,3.26
 {{DP.t4_surfaced}},targets.T4.score.surfaced,8
 {{DP.t4_ground_truth}},targets.T4.score.ground_truth,8
 {{DP.t4_precision}},targets.T4.score.precision,1.000
 {{DP.t4_recall}},targets.T4.score.recall,1.000
 {{DP.t4_rounds}},targets.T4.agent.rounds,2
-{{DP.t4_latency_s}},targets.T4.agent.elapsed_ms / 1000,0.42
+{{DP.t4_latency_s}},targets.T4.agent.elapsed_ms / 1000,0.45
 {{DP.t5_surfaced}},targets.T5.score.surfaced,0
 {{DP.t5_ground_truth}},targets.T5.score.ground_truth,0
 {{DP.t5_precision}},targets.T5.score.precision,n/a
 {{DP.t5_recall}},targets.T5.score.recall,n/a
 {{DP.t5_rounds}},targets.T5.agent.rounds,2
-{{DP.t5_latency_s}},targets.T5.agent.elapsed_ms / 1000,0.32
+{{DP.t5_latency_s}},targets.T5.agent.elapsed_ms / 1000,0.36

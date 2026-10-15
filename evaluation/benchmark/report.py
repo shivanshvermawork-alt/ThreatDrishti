@@ -97,7 +97,13 @@ def render_spec_block(results: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def render_results_md(results: dict[str, Any], *, results_path: str) -> str:
+def render_results_md(
+    results: dict[str, Any],
+    *,
+    results_path: str,
+    docker: dict[str, Any] | None = None,
+    docker_path: str | None = None,
+) -> str:
     run, inputs, agg = results["run"], results["inputs"], results["aggregate"]
     snap = inputs["nvd_snapshot"]
     fetched = sorted({f["fetched_at"] for f in snap["files"] if f.get("fetched_at")})
@@ -271,6 +277,7 @@ def render_results_md(results: dict[str, Any], *, results_path: str) -> str:
             for item in results["not_measured"]
         ],
         "",
+        *_docker_section(results, docker, docker_path),
         "## Limits",
         "",
         "- The ground truth comes from the same NVD data the system uses. Agreement shows that the "
@@ -371,6 +378,63 @@ def _comparison_section(results: dict[str, Any]) -> list[str]:
             "",
         ]
     lines += [*_table(COMPARISON_HEADER, comparison_rows(comparison)), ""]
+    return lines
+
+
+def _cve_ids(entry: dict[str, Any]) -> set[str]:
+    return {str(x["cve_id"] if isinstance(x, dict) else x) for x in entry["surfaced"]}
+
+
+def _docker_section(
+    results: dict[str, Any], docker: dict[str, Any] | None, docker_path: str | None
+) -> list[str]:
+    """Docker targets next to the fixture results (only when a Docker results file exists)."""
+    lines = ["## Docker targets versus fixtures", ""]
+    if docker is None or results["run"]["source"] == "docker":
+        provider = results["run"]["provider"]
+        return [
+            *lines,
+            "Not measured: there is no committed Docker run for this provider. Run "
+            f"`python evaluation\\run_benchmark.py --source docker --provider {provider}` "
+            "(needs Docker Desktop), then `python evaluation\\run_benchmark.py docs`.",
+            "",
+        ]
+    run = docker["run"]
+    lines += [
+        f"Docker results: `{docker_path}` (provider **{run['provider']}**, started {run['started_at'][:19]} UTC). "
+        f"**{(run.get('stamp') or '').upper()}**",
+        "",
+        "Same pipeline, same oracle; only the telemetry differs: the fixtures are hand-built "
+        "(synthetic), the Docker telemetry is one real `GET /` per container on loopback. "
+        "Only a real-model run counts as a measurement of model behaviour.",
+        "",
+    ]
+    if docker.get("docker"):
+        lines.append(
+            "Images: " + "; ".join(f"{k}: {v}" for k, v in docker["docker"]["images"].items())
+        )
+        lines.append("")
+    header = [
+        "Target",
+        "Fixture surfaced / TP / FP / FN",
+        "Docker surfaced / TP / FP / FN",
+        "Same CVE set",
+    ]
+    rows = []
+    for target, fixture in results["targets"].items():
+        real = docker["targets"].get(target)
+        f = fixture["score"]
+        left = f"{f['surfaced']} / {f['tp']} / {f['fp']} / {f['fn']}"
+        if real is None:
+            rows.append([target, left, "not run", "-"])
+            continue
+        d = real["score"]
+        same = "yes" if _cve_ids(fixture) == _cve_ids(real) else "**no**"
+        rows.append([target, left, f"{d['surfaced']} / {d['tp']} / {d['fp']} / {d['fn']}", same])
+    lines += [*_table(header, rows), ""]
+    failed = docker["run"].get("failed_targets") or {}
+    if failed:
+        lines += [f"Docker targets that did not complete: {', '.join(failed)}.", ""]
     return lines
 
 

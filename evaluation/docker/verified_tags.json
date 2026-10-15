@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "checked_at": "2026-10-15T17:07:09+00:00",
+  "method": "docker manifest inspect <image> (read-only; nothing is pulled or started)",
+  "compose_file": "evaluation/docker/docker-compose.yml",
+  "all_found": true,
+  "images": [
+    {
+      "service": "t1",
+      "image": "httpd:2.4.49",
+      "status": "found",
+      "detail": "manifest found"
+    },
+    {
+      "service": "t2",
+      "image": "nginx:1.20.0",
+      "status": "found",
+      "detail": "manifest found"
+    },
+    {
+      "service": "t3",
+      "image": "tomcat:9.0.30",
+      "status": "found",
+      "detail": "manifest found"
+    },
+    {
+      "service": "t4",
+      "image": "nginx:1.28.0",
+      "status": "found",
+      "detail": "manifest found"
+    },
+    {
+      "service": "t5",
+      "image": "nginx:1.28.0",
+      "status": "found",
+      "detail": "manifest found"
+    }
+  ]
+}

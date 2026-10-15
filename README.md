@@ -23,7 +23,7 @@ switch, and advisory export are working. Each phase has its own section below.
 | 3 | Recon tools (fingerprint, crt.sh, exposure), egress guard, fixtures - done |
 | 4 | ReAct agent with the LLM (mock or Gemini), gate, review cards - done |
 | 5 | Full extension (passive capture, scope, kill switch, review UI), REST authentication, advisory export - done |
-| 6 | Benchmark harness: Docker targets, independent ground truth, precision/recall, hallucination baseline, adversarial suite - done (Docker part written, not run) |
+| 6 | Benchmark harness: Docker targets, independent ground truth, precision/recall, hallucination baseline, adversarial suite - done (Docker part run once with the mock model) |
 | 7 | Report assets, claims table, demo script, verify-all script - done |
 
 ## Architecture
@@ -95,7 +95,7 @@ What the system **cannot** do, and the test that fails if that changes:
   platform the system cannot see, and the card says so.
 - The benchmark ran on **synthetic fixtures with a scripted (mock) model**; its numbers are a pipeline test, not a
   measurement of language-model behaviour. Not measured: a live model, the no-gate baseline, the Docker targets
-  (written, never started; image tags unverified), human agreement, the extension in real Chrome.
+  (run once with the mock model on 2026-10-15; no real-model run yet), human agreement, the extension in real Chrome.
 - The ground truth shares its source (NVD) with the system and skips rules with non-numeric versions.
 - Only full page loads of the main frame are captured (no single-page-app route changes, iframes or XHR); Chrome only.
 - One local user: a static pairing token, no accounts, plain HTTP on loopback. Do not expose the port.
@@ -379,7 +379,7 @@ calls, and rewrites `results.json` after every target. A target that still fails
 
 The benchmark scores what the agent surfaces against an independent oracle (raw NVD JSON), counts hallucinated CVE
 ids, runs an adversarial safety suite and, with a real model, a no-tools baseline. Mock runs are stamped "pipeline
-test, not a measurement of LLM behaviour". Docker targets are in `evaluation\docker` (written, not run). See
+test, not a measurement of LLM behaviour". Docker targets are in `evaluation\docker` (real libraries, tags checked by `scripts\check_docker_tags.ps1`; `python -m evaluation.capture_real --source docker` writes `docs/FIXTURE_VS_REAL.md`). See
 [`evaluation/README.md`](evaluation/README.md), [`docs/RESULTS.md`](docs/RESULTS.md),
 [`docs/CLAIMS_VS_EVIDENCE.md`](docs/CLAIMS_VS_EVIDENCE.md), [`docs/DEMO.md`](docs/DEMO.md) and
 [`docs/REPORT_UPDATE_NOTES.md`](docs/REPORT_UPDATE_NOTES.md).

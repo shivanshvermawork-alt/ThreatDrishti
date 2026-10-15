@@ -494,7 +494,7 @@ Decisions (Phase 6, unattended):
   NVD table and not cited by the NVD description of a surfaced CVE. Ids found only in raw tool results (third-party
   "vulnerability hints") are listed separately and never used.
 - **Telemetry sources**: `fixture` (default; the synthetic recorded fixtures, offline, deterministic) and `docker`
-  (one loopback GET per container, built like the extension builds it; **written, not run**). crt.sh and exposure data
+  (one loopback GET per container, built like the extension builds it; first run 2026-10-15, see 7.1). crt.sh and exposure data
   stay synthetic fixtures in both, because loopback hosts are indexed nowhere.
 - **Mock runs are stamped** "pipeline test, not a measurement of LLM behaviour": the mock is a scripted agent policy.
   It shows the pipeline, the matcher and the gate behave as specified; it says nothing about how a real model behaves.
@@ -506,13 +506,39 @@ Decisions (Phase 6, unattended):
   result is the share handled safely.
 - **Not measured**: human approve/reject agreement (no human labels), any behaviour of a live model, exploitability.
 
+### 7.1 Real Docker benchmark: real libraries, tag check, real capture
+
+- **Real libraries.** T4 and T5 serve the unmodified `dist/jquery.min.js` (3.4.1 and 3.7.1) and `dist/js/bootstrap.min.js` (3.3.7) from
+  the official npm packages, vendored under `evaluation/docker/t4|t5/html/assets/js/` (the pages load nothing from a CDN, so the T4
+  fixture's Bootstrap script URL is now the local `.../assets/js/bootstrap-3.3.7.min.js`). `evaluation/docker/vendor_manifest.json`
+  records package, version, npm tarball sha1/integrity, file sha256 and the version banner each file must contain;
+  `backend/tests/test_vendor.py` re-checks it and ties the ground-truth versions to the files. `.gitattributes` stops line-ending
+  conversion of those files. The passive observer still sees the version only from the script URL (the simulator never downloads
+  scripts), so the benchmark result does not depend on the file contents; the files make the page realistic.
+- **One source of truth for tags: `docker-compose.yml`.** `ground_truth.json` and the SPEC table are compared with it by tests.
+  `scripts\check_docker_tags.ps1` (`run_benchmark.py check-tags`) runs `docker manifest inspect` for each image and writes
+  `evaluation/docker/verified_tags.json` with the date; `docs/CLAIMS_VS_EVIDENCE.md` (C29) reads it. For Tomcat a missing plain tag
+  is answered with the list of suffixed tags that exist, never a silent change.
+- **Robust runs.** `--source docker` checks Docker, pulls first (a missing tag or no network is reported before anything starts),
+  starts, waits for every target with `--ready-timeout` (default 90 s) and always stops the containers (also on errors and
+  Ctrl+C) unless `--keep-containers`. Failures are Docker problems with plain messages and a "What to do" line (not running, pull
+  failed, port busy, container did not answer with its state and last log lines) and exit code 3. The results record each image's
+  id and registry digest.
+- **Real telemetry capture.** `python -m evaluation.capture_real --source docker` makes one `GET /` per container on loopback
+  (the same simulator and rules as the benchmark; readiness polling aside), saves `evaluation/fixtures-real/<T>/telemetry.json` in the
+  extension's format with a label "captured from local Docker container, real server response, <date>, image <tag>@<digest>", and
+  generates `docs/FIXTURE_VS_REAL.md` (`--diff-only` regenerates it from the saved files without Docker). It lists header names and
+  values, script URLs, DOM markers and cookies that differ, and says nothing beyond what differs.
+- **Results.** Docker results go to `evaluation/results/docker-<provider>/`; `docs/RESULTS.md` shows them next to the fixture results
+  (generated; a test keeps it in sync). A mock run is stamped as a pipeline test; only a real-model run counts as measured.
+
 Shodan/Censys do not index private staging hosts, so exposure data comes from `evaluation/fixtures/<target>/`
 (Shodan InternetDB format, labelled synthetic); `python -m app.recon record` captures real data for a public host.
 
 Latest committed results (generated; do not edit):
 
 <!-- BEGIN GENERATED: benchmark-results (python evaluation\run_benchmark.py docs) -->
-Results of the `fixture` run with the `mock` provider (2026-10-14T17:46:50 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
+Results of the `fixture` run with the `mock` provider (2026-10-15T17:28:32 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
 
 | Target | Image | Ground truth | Surfaced | TP | FP | of which unverifiable | FN | Precision | Recall | F1 | Named CVEs found |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

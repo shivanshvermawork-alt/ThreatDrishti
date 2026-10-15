@@ -4,8 +4,8 @@ Two sources of telemetry:
 
 * ``fixture`` (default): the recorded telemetry in ``evaluation/fixtures/<T>/telemetry.json``. Fully
   offline and deterministic. The fixtures are SYNTHETIC (hand-built in the real response format).
-* ``docker``: one loopback GET of each container in ``evaluation/docker`` (written, not run where it
-  was developed), turned into telemetry the way the extension does it. crt.sh and exposure data stay
+* ``docker``: one loopback GET of each container in ``evaluation/docker`` (see docs/SPEC.md 7.1),
+  turned into telemetry the way the extension does it. crt.sh and exposure data stay
   fixtures: loopback hosts are indexed nowhere.
 
 The agent, the gate and the matcher are the production code, driven through the same ``AgentLoop``

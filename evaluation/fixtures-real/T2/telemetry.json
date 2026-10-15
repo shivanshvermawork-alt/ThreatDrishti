@@ -1,0 +1,38 @@
+{
+  "_fixture": {
+    "synthetic": false,
+    "label": "captured from local Docker container, real server response, 2026-10-15, image nginx:1.20.0@sha256:ea4560b87ff03479670d15df426f7d02e30cb6340dcd3004cdfc048d6a1d54b4",
+    "source": "local Docker container (loopback), one GET /",
+    "captured_on": "2026-10-15",
+    "image": "nginx:1.20.0",
+    "image_digest": "sha256:ea4560b87ff03479670d15df426f7d02e30cb6340dcd3004cdfc048d6a1d54b4",
+    "raw_header_names": [
+      "Server",
+      "Date",
+      "Content-Type",
+      "Content-Length",
+      "Last-Modified",
+      "Connection",
+      "ETag",
+      "Accept-Ranges"
+    ]
+  },
+  "payload": {
+    "url": "http://127.0.0.1:18082/",
+    "status_code": 200,
+    "headers": {
+      "server": "nginx/1.20.0",
+      "content-type": "text/html",
+      "last-modified": "Tue, 20 Apr 2021 13:35:47 GMT",
+      "accept-ranges": "bytes"
+    },
+    "script_urls": [],
+    "dom_markers": [
+      "title=Welcome to nginx!",
+      "h3=Welcome to nginx!"
+    ],
+    "cookie_names": [],
+    "captured_at": "2026-10-15T17:12:01.908941+00:00",
+    "remote_ip": "127.0.0.1"
+  }
+}

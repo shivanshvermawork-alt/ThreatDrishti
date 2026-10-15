@@ -13,7 +13,7 @@
     },
     "script_urls": [
       "http://t4.staging.example.test/assets/js/jquery-3.4.1.min.js",
-      "https://cdn.jsdelivr.net/npm/bootstrap@3.3.7/dist/js/bootstrap.min.js"
+      "http://t4.staging.example.test/assets/js/bootstrap-3.3.7.min.js"
     ],
     "dom_markers": [
       "title=Static demo"

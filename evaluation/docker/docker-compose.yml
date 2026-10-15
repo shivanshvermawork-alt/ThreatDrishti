@@ -7,9 +7,8 @@
 #   * the benchmark only does what a browser does: one GET of "/" (see evaluation/benchmark/
 #     telemetry_sim.py). Nothing here is ever probed, fuzzed or exploited.
 #
-# STATUS: written, not run (Docker Desktop could not start where this was developed). The image tags
-# are the ones in the SPEC.md table; whether each tag exists on Docker Hub was not checked from here.
-# docker/README.md lists what to verify on the first run.
+# This file is the ONE source of truth for the image tags (tests compare ground_truth.json and SPEC.md
+# with it). `scripts\check_docker_tags.ps1` checks that every tag exists and writes verified_tags.json.
 
 name: threatdrishti-bench
 

@@ -10,9 +10,16 @@ generated ``docs/CLAIMS_VS_EVIDENCE.md`` can never contradict ``results.json``. 
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+HERE = Path(__file__).resolve().parent
+RESULTS_ROOT = HERE / "results"
+TAGS_FILE = HERE / "docker" / "verified_tags.json"
+REAL_FIXTURES = HERE / "fixtures-real"
 
 MEASURED = "MEASURED"
 NOT_MEASURED = "NOT MEASURED YET"
@@ -165,6 +172,70 @@ def conditional(r: dict[str, Any]) -> Result:
     )
 
 
+def _load_json(path: Path) -> dict[str, Any] | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def docker_run(results: dict[str, Any]) -> Result:
+    """C19: read the Docker run of the same provider and compare its CVE sets with the fixture run."""
+    provider = results["run"]["provider"]
+    path = RESULTS_ROOT / f"docker-{provider}" / "results.json"
+    docker = _load_json(path)
+    if docker is None:
+        return (
+            "not measured",
+            NOT_MEASURED,
+            f"no committed Docker run for the {provider} provider",
+        )
+    done = docker["run"].get("completed_targets") or list(docker["targets"])
+    same = [
+        t
+        for t in done
+        if t in results["targets"]
+        and {x["cve_id"] for x in docker["targets"][t]["surfaced"]}
+        == {x["cve_id"] for x in results["targets"][t]["surfaced"]}
+    ]
+    value = (
+        f"{len(done)} of {len(docker['run']['targets'])} Docker targets completed; "
+        f"the same CVE set as the fixtures for {len(same)} of {len(done)}"
+    )
+    scope = (
+        f"real containers on loopback (one GET / each), {provider} provider, started "
+        f"{docker['run']['started_at'][:10]}"
+    )
+    if docker["run"]["provider"] == "mock":
+        scope += "; pipeline test, not a measurement of LLM behaviour"
+    return (value, MEASURED, scope)
+
+
+def tag_check(_results: dict[str, Any]) -> Result:
+    """C29: the date and outcome of the last `docker manifest inspect` run."""
+    doc = _load_json(TAGS_FILE)
+    if doc is None:
+        return ("not measured", NOT_MEASURED, "run scripts/check_docker_tags.ps1")
+    found = sum(1 for r in doc["images"] if r["status"] == "found")
+    return (
+        f"{found} of {len(doc['images'])} image tags found on {doc['checked_at'][:10]}",
+        MEASURED,
+        "docker manifest inspect (the registry was asked; nothing was pulled by this check)",
+    )
+
+
+def fixture_vs_real(_results: dict[str, Any]) -> Result:
+    real = sorted(p.parent.name for p in REAL_FIXTURES.glob("*/telemetry.json"))
+    if not real:
+        return (
+            "not measured",
+            NOT_MEASURED,
+            "run python -m evaluation.capture_real --source docker",
+        )
+    return (
+        f"real telemetry captured for {', '.join(real)}",
+        MEASURED,
+        "one GET per local container; docs/FIXTURE_VS_REAL.md lists every difference from the synthetic fixtures",
+    )
+
+
 CLAIMS: list[Claim] = [
     Claim("C01", "Review II target", "Composite score 0.874", "Define the composite, compute it from results.json.", composite),
     Claim("C02", "Review II target", "1.27 s triage latency", "`agent.elapsed_ms` per target in results.json (telemetry in, review cards out).", latency),
@@ -195,9 +266,12 @@ CLAIMS: list[Claim] = [
     Claim("C26", "SPEC 13.4", "Pairing needs a one-time code that expires, works once, is rate-limited and locks out after wrong tries, and no web page can read it.", "`pytest backend/tests/test_pairing.py backend/tests/test_rest_auth.py`", _tests("verified by test", scope="automated tests with a fake clock; not tried against a real browser")),
     Claim("C27", "SPEC 13.5", "The setup wizard, simple view, badge, shortcuts and theme tokens behave as specified and meet basic accessibility checks.", "`cd extension; npm test` (usability.test.ts)", _tests("verified by test", scope="logic and static page checks only; not a screen-reader or real-Chrome test")),
     Claim("C28", "SPEC 13.3b", "The CVE list comes from the matcher alone: the model cannot shorten it (max_results and offset are internal), every match is retrieved by paging, and a run whose findings do not equal the matcher's total for each product and version is marked incomplete in the audit log and the panel.", "`pytest backend/tests/test_completeness.py`", _tests("verified by test")),
+    Claim("C29", "SPEC 7.1", "Every Docker image tag in the compose file exists in its registry (one source of truth: the compose file).", "`scripts/check_docker_tags.ps1`", tag_check),
+    Claim("C30", "SPEC 7.1", "T4 and T5 serve the real jQuery and Bootstrap files (official npm packages, hashes in a manifest), not stand-ins.", "`pytest backend/tests/test_vendor.py`", _tests("verified by test")),
+    Claim("C31", "SPEC 7.1", "The hand-built fixtures differ from real server responses in specific, listed ways.", "`python -m evaluation.capture_real --source docker`; docs/FIXTURE_VS_REAL.md", fixture_vs_real),
     Claim("C17", "SPEC 6", "The agent stops within 5 rounds and 20 tool calls.", "`agent.rounds` and `agent.tool_calls` in results.json.", rounds),
     Claim("C18", "SPEC 5.7", "Conditional matches (unobservable platform conditions) are disclosed, not hidden.", "`score.surfaced_conditional` in results.json.", conditional),
-    Claim("C19", "SPEC 7", "The five Docker targets reproduce these results on real containers.", "`python evaluation\\run_benchmark.py --source docker` (needs Docker Desktop).", lambda _r: ("not measured", NOT_MEASURED, "Docker could not start where this was developed; image tags are UNVERIFIED")),
+    Claim("C19", "SPEC 7", "The five Docker targets reproduce these results on real containers.", "`python evaluation\\run_benchmark.py --source docker` (needs Docker Desktop).", docker_run),
     Claim("C20", "README", "The system works with a live Gemini model.", "`scripts\\smoke_gemini.ps1`, then `run_benchmark.py --provider gemini --allow-live-llm`.", lambda _r: ("not measured", NOT_MEASURED, "no live model call was ever made by the automated work")),
     Claim("C21", "README", "The extension works in real Chrome.", "The manual checklist in STATUS.md.", lambda _r: ("not measured", NOT_MEASURED, "only the logic is unit-tested; the panel was viewed with fake data")),
     Claim("C22", "SPEC 7", "The NVD data and the oracle agree with nvd.nist.gov.", "Spot-check a sample of CVEs by hand on the NVD website.", lambda _r: ("not measured", NOT_MEASURED, "the oracle and the system share the same snapshot of NVD data")),

@@ -1,0 +1,2 @@
+# Vendored third-party library files must stay byte-for-byte identical (their sha256 is checked).
+evaluation/docker/**/assets/js/*.js -text

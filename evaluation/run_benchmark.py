@@ -5,6 +5,8 @@
     python evaluation\\run_benchmark.py --source docker               starts the containers (needs Docker)
     python evaluation\\run_benchmark.py docs                          refresh docs/RESULTS.md and the
                                                                      generated blocks from the results file
+    python evaluation\\run_benchmark.py check-tags                    do the image tags in the compose file exist?
+                                                                     (writes evaluation/docker/verified_tags.json)
 
 Results go to ``evaluation\\results\\<source>-<provider>\\`` (``results.json``, ``results.md`` and one
 findings file per target). The runner never reads ``.env`` for the mock provider, never touches the
@@ -25,7 +27,7 @@ for path in (HERE, REPO_ROOT / "backend"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from benchmark import docker_ctl, report, runner  # noqa: E402
+from benchmark import docker_ctl, docker_session, docker_tags, report, runner  # noqa: E402
 
 DOC_TARGETS = {
     "results-md": REPO_ROOT / "docs" / "RESULTS.md",
@@ -37,7 +39,7 @@ DEFAULT_RESULTS = runner.RESULTS_DIR / "fixture-mock" / "results.json"
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="run_benchmark.py", description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", nargs="?", choices=["run", "docs"], default="run")
+    parser.add_argument("command", nargs="?", choices=["run", "docs", "check-tags"], default="run")
     parser.add_argument("--source", choices=["fixture", "docker"], default="fixture")
     parser.add_argument("--provider", choices=["mock", "gemini"], default="mock")
     parser.add_argument(
@@ -80,6 +82,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--keep-containers", action="store_true", help="docker source: leave the containers running"
+    )
+    parser.add_argument(
+        "--ready-timeout",
+        type=float,
+        default=90.0,
+        metavar="SECONDS",
+        help="docker source: how long each container may take to answer (default 90)",
     )
     parser.add_argument(
         "--results", type=Path, default=DEFAULT_RESULTS, help="docs: the results file to render"
@@ -125,33 +134,27 @@ def command_run(args: argparse.Namespace) -> int:
             print(f"resuming from {earlier}")
         else:
             print(f"--resume: no earlier results at {earlier}; starting from the beginning")
-    started_containers = False
     try:
         if args.source == "docker":
-            status = docker_ctl.docker_status()
-            if not status.available:
-                print(f"Docker is not available: {status.reason}", file=sys.stderr)
-                print(
-                    "Nothing was started. Use the default --source fixture, or start Docker Desktop.",
-                    file=sys.stderr,
-                )
-                return 3
-            print(f"{status.reason}; starting the benchmark containers on 127.0.0.1 ...")
-            docker_ctl.up()
-            started_containers = True
-        results = runner.run_sync(config)
-        if args.source == "docker":
-            results["docker"] = {"images": docker_ctl.image_digests()}
-    except (runner.BenchmarkError, docker_ctl.DockerError) as exc:
+            with docker_session.running_targets(
+                runner.DOCKER_PORTS,
+                keep=args.keep_containers,
+                timeout=args.ready_timeout,
+                log=print,
+            ) as digests:
+                results = runner.run_sync(config)
+                results["docker"] = {"images": digests}
+        else:
+            results = runner.run_sync(config)
+    except docker_ctl.DockerError as exc:
+        print(f"\nerror: {docker_session.explain(exc)}", file=sys.stderr)
+        print(
+            "Nothing was left running by this command (unless --keep-containers).", file=sys.stderr
+        )
+        return 3
+    except runner.BenchmarkError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    finally:
-        if started_containers and not args.keep_containers:
-            try:
-                docker_ctl.down()
-                print("benchmark containers stopped and removed")
-            except docker_ctl.DockerError as exc:
-                print(f"warning: could not stop the containers: {exc}", file=sys.stderr)
 
     write_results(results, out_dir)
     if results.get("comparison") and not results["run"]["failed_targets"]:
@@ -203,8 +206,20 @@ def command_docs(args: argparse.Namespace) -> int:
         if args.results.is_relative_to(REPO_ROOT)
         else str(args.results)
     )
+    docker_file = (
+        args.results.parent.parent / f"docker-{results['run']['provider']}" / "results.json"
+    )
+    docker = report.load_results(docker_file) if docker_file.is_file() else None
+    docker_relative = (
+        docker_file.relative_to(REPO_ROOT).as_posix()
+        if docker_file.is_relative_to(REPO_ROOT)
+        else str(docker_file)
+    )
     DOC_TARGETS["results-md"].write_text(
-        report.render_results_md(results, results_path=relative), encoding="utf-8"
+        report.render_results_md(
+            results, results_path=relative, docker=docker, docker_path=docker_relative
+        ),
+        encoding="utf-8",
     )
     block = report.render_spec_block(results)
     for key in ("spec", "readme"):
@@ -213,9 +228,28 @@ def command_docs(args: argparse.Namespace) -> int:
     return 0
 
 
+def command_check_tags(_args: argparse.Namespace) -> int:
+    status = docker_ctl.docker_status()
+    if not status.available:
+        print(f"error: Docker is not running: {status.reason}", file=sys.stderr)
+        print("What to do: start Docker Desktop and run this again.", file=sys.stderr)
+        return 3
+    document = docker_tags.check()
+    docker_tags.write(document)
+    print(docker_tags.render_table(document))
+    target = docker_tags.VERIFIED_FILE
+    shown = target.relative_to(REPO_ROOT) if target.is_relative_to(REPO_ROOT) else target
+    print(f"\nwritten to {shown}")
+    return 0 if document["all_found"] else 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return command_docs(args) if args.command == "docs" else command_run(args)
+    if args.command == "docs":
+        return command_docs(args)
+    if args.command == "check-tags":
+        return command_check_tags(args)
+    return command_run(args)
 
 
 if __name__ == "__main__":

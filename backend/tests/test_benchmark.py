@@ -527,8 +527,12 @@ class TestDocsMatchResults:
     def test_results_md_is_exactly_what_the_results_file_renders(
         self, results: dict[str, Any]
     ) -> None:
+        docker_file = EVALUATION / "results" / "docker-mock" / "results.json"
         expected = report.render_results_md(
-            results, results_path="evaluation/results/fixture-mock/results.json"
+            results,
+            results_path="evaluation/results/fixture-mock/results.json",
+            docker=report.load_results(docker_file) if docker_file.is_file() else None,
+            docker_path="evaluation/results/docker-mock/results.json",
         )
         actual = (REPO / "docs" / "RESULTS.md").read_text(encoding="utf-8")
         assert actual.replace("\r\n", "\n") == expected.replace("\r\n", "\n"), (
@@ -625,13 +629,13 @@ class TestComposeFile:
         docker_dir = EVALUATION / "docker"
         assert "server_tokens off" in (docker_dir / "nginx-hidden.conf").read_text(encoding="utf-8")
         t4 = (docker_dir / "t4" / "html" / "index.html").read_text(encoding="utf-8")
-        assert "jquery-3.4.1.min.js" in t4 and "bootstrap@3.3.7" in t4
+        assert "jquery-3.4.1.min.js" in t4 and "bootstrap-3.3.7.min.js" in t4
         t5 = (docker_dir / "t5" / "html" / "index.html").read_text(encoding="utf-8")
         assert "jquery-3.7.1.min.js" in t5 and "bootstrap" not in t5
 
     def test_the_static_pages_give_the_expected_telemetry_through_the_simulator(self) -> None:
         for target, scripts in (
-            ("t4", ["jquery-3.4.1.min.js", "bootstrap@3.3.7"]),
+            ("t4", ["jquery-3.4.1.min.js", "bootstrap-3.3.7.min.js"]),
             ("t5", ["jquery-3.7.1.min.js"]),
         ):
             html = (EVALUATION / "docker" / target / "html" / "index.html").read_text(
@@ -923,7 +927,11 @@ class TestReportAssets:
             "needs a citation or removal" in rows["C07"][2]
             and "needs a citation or removal" in rows["C08"][2]
         )
-        assert rows["C19"][1] == rows["C20"][1] == rows["C21"][1] == claims.NOT_MEASURED
+        assert rows["C20"][1] == rows["C21"][1] == claims.NOT_MEASURED
+        assert rows["C19"][1] in (
+            claims.MEASURED,
+            claims.NOT_MEASURED,
+        )  # measured once a Docker run is committed
         assert {c.id for c in claims.CLAIMS} >= {f"C0{i}" for i in range(1, 9)}
         assert {s for _, s, _ in rows.values()} <= {
             claims.MEASURED,

@@ -8,7 +8,7 @@ an independent ground truth, precision/recall, hallucination, a no-gate baseline
 .\.venv\Scripts\python.exe evaluation\run_benchmark.py --repeat 2
 .\.venv\Scripts\python.exe evaluation\run_benchmark.py docs          # refresh docs/RESULTS.md and the block below
 
-# containers on 127.0.0.1 (needs Docker Desktop; written, not run - see docker\README.md)
+# containers on 127.0.0.1 (needs Docker Desktop - see docker\README.md)
 .\.venv\Scripts\python.exe evaluation\run_benchmark.py --source docker
 
 # a real model, for the baseline comparison (calls the live API; you run this yourself)
@@ -22,7 +22,7 @@ report), `docker/` (compose file and static sites), `fixtures/` (synthetic recor
 [`docs/RESULTS.md`](../docs/RESULTS.md).
 
 <!-- BEGIN GENERATED: benchmark-results (python evaluation\run_benchmark.py docs) -->
-Results of the `fixture` run with the `mock` provider (2026-10-14T17:46:50 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
+Results of the `fixture` run with the `mock` provider (2026-10-15T17:28:32 UTC). Ground truth = CVEs NVD lists for the observable components, derived by an independent oracle from the raw snapshot (NVD snapshot fingerprint `c8bc4c89693d34be`). Full report: [`docs/RESULTS.md`](RESULTS.md).
 
 | Target | Image | Ground truth | Surfaced | TP | FP | of which unverifiable | FN | Precision | Recall | F1 | Named CVEs found |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

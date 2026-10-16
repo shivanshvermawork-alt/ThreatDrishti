@@ -1,9 +1,11 @@
-# STATUS - live comparison made reproducible, real-site run recorded, docs updated
+# STATUS - Docker run with Gemini committed and declared (earlier: live comparison, real-site run, docs)
 
-Written 2026-10-16. Local commits on `main` (nothing pushed, git config untouched, author unchanged). No live model was called in this task
+Written 2026-10-16. Local commits on `main` (nothing pushed, git config untouched, author unchanged). No live model was called in the last two tasks
 (no `--provider gemini`, no `--allow-live-llm`); `.env` and `.api_token` were not read.
 
 ```
+18b57d5   docs: declare the Docker Gemini comparison and update RESULTS.md and DEMO.md   (latest task, commit 2)
+83d24c2   results: add the Docker run with Gemini (3 runs, 5 targets)                      (latest task, commit 1)
 1c5da3c   docs: update RESULTS.md and DEMO.md with measured numbers                           (commit 3)
 a232d40   results: add the real-sites run (3 self-hosted apps)                                 (commit 2)
 5959d38   compare: comparison-latest.json records and follows its declared source; test follows the source   (commit 1)
@@ -55,36 +57,50 @@ Nothing was skipped: the script runs without network or a model (the Docker test
 `git status` shows no `real_sites.yaml`, no `real-telemetry`, no `.env`, no `.api_token` (they are git-ignored; `real-telemetry/` and
 `real_sites.yaml` are in `.gitignore`).
 
-## 3. Things I did not do, and why
+## 3. Docker run with Gemini committed and declared (latest task)
 
-- **`evaluation/results/docker-gemini/` is untracked and I did not commit or quote it.** It is a Docker run with Gemini (3 runs, all 5 targets
-  completed, model `gemini-3.5-flash-lite` recorded in its results). Your task said "Docker run with Gemini" has no results file; it does
-  exist locally, so `DEMO.md` still says "not measured (no committed results file)". Before this task your working copy of
-  `comparison-latest.json` pointed at it (a normal run updates the file); I regenerated the file from `fixture-gemini` as asked, which does not
-  touch `docker-gemini/`. If you want it in the repo and on the card, commit that folder and run
-  `.\.venv\Scripts\python.exe evaluation\run_benchmark.py latest --from-results evaluation\results\docker-gemini\results.json`, then regenerate
-  with `.\.venv\Scripts\python.exe -m evaluation.report evaluation\results\fixture-mock` and `... run_benchmark.py docs`, and update the DEMO lines.
-- The two earlier real-site folders (`20261016T061359Z`, `20261016T062147Z`) are untracked; you asked for the newest only. `NOTES.md` cites the
-  second one (collector skipped all three apps) as "not committed".
-- `evaluation/results/comparison-latest.live-backup.json` is an untracked copy of an older mock comparison; delete it if you do not need it.
+Commits: `83d24c2` results: add the Docker run with Gemini (3 runs, 5 targets); `18b57d5` docs: declare the Docker Gemini comparison and update
+RESULTS.md and DEMO.md. No live model was called; `fixture-gemini/` was not touched.
+
+- `evaluation/results/docker-gemini/results.json` records: source docker, provider gemini, model `gemini-3.5-flash-lite`, `--compare`, 3 runs per
+  target, all 5 targets completed, none failed, started 2026-10-15T18:42:45Z, finished 18:59:44Z. The `findings/` folder and `results.md` are
+  present. Nothing was missing.
+- `comparison-latest.json` now declares `docker-gemini/results.json` (`run_benchmark.py latest --from-results ...`); RESULTS.md, the claims table,
+  the report tables and the comparison figure follow it; the older `fixture-gemini` comparison is still shown in RESULTS.md and quoted in DEMO.md.
+- **Determinism finding ("DIFFERED for T2, T4").** From the file: in all 3 runs of T2 and T4 the grounded pipeline returned exactly the expected
+  CVEs (T2: 6 returned = 6 applicable = 6 expected; T4: 8 = 8 = 8; nothing fabricated, nothing extra, recall 1.000 in every run), so the set of
+  surfaced CVEs did not change. T1, T3 and T5 were identical in everything the check compares. **What else differed in T2 and T4 is not
+  recorded:** the check compares stop reason, rounds, tool calls, per-round confidence and per-CVE fields, but the results file keeps those
+  only for the first run, so I cannot say which one differed and I did not guess (re-running would need the live model). Only token counts are
+  saved per run, and they are not part of the check: T2 input/output tokens were 4574/1171, 6191/1168, 6140/1182; T4 were 7868/1993,
+  7772/2158, 7876/1589. A suggested follow-up (not done): save the names of the differing fields in `determinism` for future runs.
+- `docs/RESULTS.md` has a generated section "Docker targets with a live model" with one plain sentence per target; `docs/DEMO.md` now quotes
+  the Docker numbers from the file (unguarded arm: 25 CVEs on average, fabricated 0.132, inapplicable 0.203, applicable 0.665, recall 0.092;
+  grounded: 179 CVEs, 0.000, 0.006, 0.994, 1.000).
+- Deleted as you asked: `evaluation/results/comparison-latest.live-backup.json` and the real-sites folders `20261016T061359Z` and
+  `20261016T062147Z` (both untracked, failed collector runs). Nothing else was deleted. The note next to the committed real-site run
+  (`NOTES.md`) cited the second folder, so it now says that run was deleted.
+- Test results: `scriptserify_all.ps1` TOTAL PASS, 8 of 8 steps (1531 pytest passed, 2 skipped; 158 extension tests passed). Skipped: nothing.
+  `git status` shows no `.env`, `.api_token`, `real_sites.yaml` or `real-telemetry`.
 
 ## 4. Next manual steps (Command Prompt, repository root)
 
-a. Docker benchmark with Gemini (you run it; it calls the live API). A `docker-gemini` folder already exists locally (see above): decide first
-   whether to commit it or re-run:
+a. Docker benchmark with Gemini: done and committed (section 3). Only repeat it (it calls the live API) if you want to learn what differed in
+   T2 and T4; use a new folder so the committed run is kept:
 ```
-.\.venv\Scripts\python.exe evaluation\run_benchmark.py --source docker --provider gemini --allow-live-llm --min-interval 15 --compare --repeat 3
+.\.venv\Scripts\python.exe evaluation\run_benchmark.py --source docker --provider gemini --allow-live-llm --min-interval 15 --compare --repeat 3 --out evaluation\results\docker-gemini-2
 ```
 b. Spot-check about 10 of the 83 T6 candidates (`evaluation\results\docker-t6\results.md`) on Ubuntu's security tracker
    (https://ubuntu.com/security/cves, package `apache2`, Ubuntu 22.04). Only that can turn "possible back-port false positive, unverified" into a
    true or false positive.
 c. Test the new features in real Chrome (`cd extension`, `npm run build`, load `extension\dist`, then `powershell -ExecutionPolicy Bypass -File
-   .\start.ps1`): pairing, wizard, Simple/Detailed view, the "Why grounding matters" card (it should now show provider gemini and "model not
-   recorded"), keyboard shortcuts, kill switch.
+   .\start.ps1`): pairing, wizard, Simple/Detailed view, the "Why grounding matters" card (it should now show provider gemini and model
+   gemini-3.5-flash-lite), keyboard shortcuts, kill switch.
 
 ## 5. Known issues
 
-- The live comparison of `fixture-gemini` has no model name (`not recorded`); every run from now on records it.
+- The older live comparison (`fixture-gemini`) has no model name (`not recorded`); `docker-gemini` and every later run record it.
+- Determinism for T2 and T4 of `docker-gemini`: the CVE set was identical in all runs, but what else differed is not recorded (section 3).
 - T3 surfaces one CVE more than the oracle (77 vs 76): its rule has a non-numeric bound the oracle cannot judge ("unverifiable"); see
   `docs/RESULTS.md`.
 - Real-site precision/recall of 1.0 is against an oracle built from the same NVD data; it shows consistency, not that the CVEs apply. DVWA

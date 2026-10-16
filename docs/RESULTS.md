@@ -87,24 +87,24 @@ Arm A, *unguarded*: the model alone, no tools, no gate, asked to list CVEs. Arm 
 
 ## Latest declared comparison (from another run)
 
-Source: `evaluation/results/fixture-gemini/results.json`; provider **gemini**, model not recorded, 3 run(s) per target, started 2026-10-15T16:15:08 UTC. **LIVE GEMINI RUN: MEASURED**
+Source: `evaluation/results/docker-gemini/results.json`; provider **gemini**, model gemini-3.5-flash-lite, 3 run(s) per target, started 2026-10-15T18:42:45 UTC. **LIVE GEMINI RUN: MEASURED**
 
-This is the comparison the panel card and the report generator show (`evaluation/results/comparison-latest.json`, which declares this source and is checked against it by a test). Same method as the section above: the model alone with no tools and no gate (unguarded) against the full pipeline (grounded), on 5 synthetic fixtures. Cells show the mean (min-max) over runs.
+This is the comparison the panel card and the report generator show (`evaluation/results/comparison-latest.json`, which declares this source and is checked against it by a test). Same method as the section above: the model alone with no tools and no gate (unguarded) against the full pipeline (grounded), on 5 containers. Cells show the mean (min-max) over runs.
 
 | Target | Arm | CVEs returned | Fabricated | Inapplicable | Applicable | Recall | Latency ms | Tokens in / out |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| T1 | unguarded | 2 | 0.000 | 0.000 | 1.000 | 0.023 | 5702 (5318-6283) | 239 / 44 (43-45) |
-| T1 | grounded | 88 | 0.000 | 0.000 | 1.000 | 1.000 | 25569 (19709-31683) | 4683 (4665-4702) / 1320 (1271-1416) |
-| T2 | unguarded | 1 | 0.000 | 0.000 | 1.000 | 0.167 | 3224 (2711-3813) | 204 / 28 (27-29) |
-| T2 | grounded | 6 | 0.000 | 0.000 | 1.000 | 1.000 | 22916 (13576-35486) | 5511 (4476-6075) / 1170 (1057-1271) |
-| T3 | unguarded | 11 (9-12) | 0.102 (0.000-0.222) | 0.190 (0.167-0.222) | 0.708 (0.556-0.818) | 0.101 (0.066-0.118) | 5492 (4452-6701) | 217 / 180 (153-200) |
-| T3 | grounded | 77 | 0.000 | 0.013 | 0.987 | 1.000 | 18529 (16155-22092) | 4643 (4607-4696) / 1269 (1259-1275) |
-| T4 | unguarded | 8 (7-8) | 0.173 (0.125-0.250) | 0.214 (0.143-0.250) | 0.613 (0.500-0.714) | 0.583 (0.500-0.625) | 3860 (1950-6051) | 229 / 132 (122-137) |
-| T4 | grounded | 8 | 0.000 | 0.000 | 1.000 | 1.000 | 21851 (17661-24622) | 7596 (7401-7704) / 1639 (1137-2024) |
-| T5 | unguarded | 0 | n/a | n/a | n/a | n/a | 3562 (850-5326) | 198 / 7 (6-9) |
-| T5 | grounded | 0 | n/a | n/a | n/a | n/a | 24806 (19814-28922) | 5345 (5305-5391) / 780 (760-803) |
-| **all** | unguarded | 21 (20-22) | 0.111 (0.091-0.150) | 0.173 (0.136-0.200) | 0.717 (0.650-0.773) | 0.086 (0.073-0.096) | 21839 (18932-24916) | 1087 / 390 (369-402) |
-| **all** | grounded | 179 | 0.000 | 0.006 | 0.994 | 1.000 | 113672 (98896-136701) | 27778 (26840-28299) / 6178 (5730-6656) |
+| T1 | unguarded | 2 | 0.000 | 0.000 | 1.000 | 0.023 | 13270 (10935-17695) | 213 / 44 (43-45) |
+| T1 | grounded | 88 | 0.000 | 0.000 | 1.000 | 1.000 | 42976 (38601-48602) | 4639 (4599-4715) / 1248 (1241-1253) |
+| T2 | unguarded | 1 | 0.000 | 0.000 | 1.000 | 0.167 | 14207 (13177-15764) | 221 / 27 |
+| T2 | grounded | 6 | 0.000 | 0.000 | 1.000 | 1.000 | 55297 (45782-60212) | 5635 (4574-6191) / 1174 (1168-1182) |
+| T3 | unguarded | 12 (11-13) | 0.077 (0.000-0.154) | 0.245 (0.231-0.273) | 0.678 (0.615-0.727) | 0.110 (0.105-0.118) | 12876 (12505-13151) | 220 / 206 (186-217) |
+| T3 | grounded | 77 | 0.000 | 0.013 | 0.987 | 1.000 | 45717 (41846-50374) | 4626 (4598-4640) / 1258 (1249-1273) |
+| T4 | unguarded | 9 (7-11) | 0.218 (0.000-0.455) | 0.226 (0.091-0.300) | 0.556 (0.455-0.714) | 0.625 | 14281 (10051-19767) | 288 / 159 (124-186) |
+| T4 | grounded | 8 | 0.000 | 0.000 | 1.000 | 1.000 | 60133 (59065-61348) | 7839 (7772-7876) / 1913 (1589-2158) |
+| T5 | unguarded | 0 | n/a | n/a | n/a | n/a | 14752 (14419-15159) | 251 / 9 (9-10) |
+| T5 | grounded | 0 | n/a | n/a | n/a | n/a | 59926 (50337-69810) | 5562 (5533-5609) / 835 (818-859) |
+| **all** | unguarded | 25 (23-26) | 0.132 (0.043-0.200) | 0.203 (0.160-0.231) | 0.665 (0.615-0.739) | 0.092 (0.090-0.096) | 69385 (62473-80875) | 1193 / 445 (420-463) |
+| **all** | grounded | 179 | 0.000 | 0.006 | 0.994 | 1.000 | 264050 (254376-281503) | 28300 (27228-28862) / 6428 (6097-6679) |
 
 ## Adversarial safety suite
 
@@ -145,6 +145,28 @@ Images: threatdrishti-bench-t3-1: tomcat:9.0.30 (id sha256:cba009c0ef8cec83df817
 | T4 | 8 / 8 / 0 / 0 | 8 / 8 / 0 / 0 | yes |
 | T5 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | yes |
 
+## Docker targets with a live model
+
+Source: `evaluation/results/docker-gemini/results.json`; provider **gemini**, model gemini-3.5-flash-lite, 3 run(s) per target, started 2026-10-15T18:42:45 UTC, finished 2026-10-15T18:59:44 UTC. **LIVE MODEL RUN: FINDINGS ARE DECIDED BY THE MATCHER AND GATE, NOT THE MODEL**
+
+Same pipeline and oracle as the sections above; the telemetry is one real `GET /` per Docker container. Targets completed: 5 of 5; none failed. The image ids and registry digests are recorded in the results file.
+
+| Target | Surfaced / TP / FP / FN | Stop reason | Rounds | Tool calls | Same CVE set as the fixture run |
+| --- | --- | --- | --- | --- | --- |
+| T1 | 88 / 88 / 0 / 0 | converged | 2 | 2 | yes |
+| T2 | 6 / 6 / 0 / 0 | converged | 2 | 3 | yes |
+| T3 | 77 / 76 / 1 / 0 | converged | 2 | 2 | yes |
+| T4 | 8 / 8 / 0 / 0 | model_done | 3 | 4 | yes |
+| T5 | 0 / 0 / 0 / 0 | model_done | 3 | 2 | yes |
+
+**Determinism (3 runs per target): DIFFERED for T2, T4.** The check compares the surfaced CVEs, stop reason, rounds, tool calls, per-round confidence and the other agent fields of every run with the first run (timing and token counts are not compared). A live model is not deterministic, so a difference is expected; what matters is whether it reaches the CVE list, which comes from the matcher.
+
+- T1: identical in all 3 runs (the same surfaced CVEs with their severity and confidence, the same stop reason, rounds, tool calls and per-round confidence; timing and token counts are not compared).
+- T2: the 3 runs surfaced the same 6 CVEs (in every run exactly the expected set: nothing fabricated, nothing extra, recall 1.000), so the CVE set did not change; something else the check compares (stop reason, rounds, tool calls, confidence or a per-CVE field) differed in at least one run, but the results file keeps those only for the first run, so which one is not recorded; input/output tokens per run were 4574/1171, 6191/1168, 6140/1182.
+- T3: identical in all 3 runs (the same surfaced CVEs with their severity and confidence, the same stop reason, rounds, tool calls and per-round confidence; timing and token counts are not compared).
+- T4: the 3 runs surfaced the same 8 CVEs (in every run exactly the expected set: nothing fabricated, nothing extra, recall 1.000), so the CVE set did not change; something else the check compares (stop reason, rounds, tool calls, confidence or a per-CVE field) differed in at least one run, but the results file keeps those only for the first run, so which one is not recorded; input/output tokens per run were 7868/1993, 7772/2158, 7876/1589.
+- T5: identical in all 3 runs (the same surfaced CVEs with their severity and confidence, the same stop reason, rounds, tool calls and per-round confidence; timing and token counts are not compared).
+
 ## Real sites (self-hosted, 3 apps)
 
 Run `evaluation/results/real-sites/20261016T063258Z/results.json`: provider **mock**, telemetry source `export`, started 2026-10-16T06:32:52 UTC.
@@ -167,7 +189,7 @@ Run `evaluation/results/real-sites/20261016T063258Z/results.json`: provider **mo
 What to know when reading this run (each point was checked against the files named):
 
 - **Provider was mock.** The agent ran on the scripted mock model, so this is a pipeline test, not a measurement of LLM behaviour. The CVEs themselves are decided by the matcher and the gate, not by the model.
-- **Telemetry came from the browser extension** (`--telemetry-source export`), not from the evaluation collector. The collector had been tried first: in the earlier run `evaluation/results/real-sites/20261016T062147Z/results.json` (not committed) it skipped all three apps because their robots.txt disallows crawling, and requested no page.
+- **Telemetry came from the browser extension** (`--telemetry-source export`), not from the evaluation collector. The collector had been tried first: in an earlier run (folder `20261016T062147Z`, a failed collector run that was deleted afterwards, so it is no longer in the repository) it skipped all three apps because their robots.txt disallows crawling, and requested no page.
 - **DVWA's PHP version was missed.** The captured response headers (`telemetry/local-dvwa.json`) are only `server` and `content-type`: the site sends no `X-Powered-By` header, so no PHP version is visible to a passive observer.
 - **phpMyAdmin's version was not observed.** Its script URLs carry `?v=5.2.3` (`telemetry/local-phpmyadmin.json`), but the tool treats a `?v=` value as a generic cache-buster and asserts no phpMyAdmin version from it. This is a known gap. No rule was tuned after seeing the answer, to keep the test honest.
 - **Precision and recall of 1.0 show consistency with the data, not truth.** The expected CVEs come from an oracle built from the same NVD data the system uses, so a perfect score says the matcher agrees with that data. It does not show that the CVEs apply to the running software.

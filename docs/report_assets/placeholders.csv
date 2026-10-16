@@ -23,13 +23,13 @@ placeholder,source in results.json,value
 {{DP.safety_handled}},adversarial.handled_safely,8
 {{DP.determinism}},determinism.identical,True
 {{DP.compare_runs}},comparison.runs,3
-{{DP.compare_fixtures}},comparison.fixtures,5 synthetic fixtures
+{{DP.compare_fixtures}},comparison.fixtures,5 containers
 {{DP.compare_provider}},comparison.provider,gemini
-{{DP.unguarded_fabricated_rate}},comparison.overall.unguarded.fabricated_rate.mean,0.111
-{{DP.unguarded_inapplicable_rate}},comparison.overall.unguarded.inapplicable_rate.mean,0.173
-{{DP.unguarded_applicable_rate}},comparison.overall.unguarded.applicable_rate.mean,0.717
-{{DP.unguarded_recall}},comparison.overall.unguarded.recall.mean,0.086
-{{DP.unguarded_latency_ms}},comparison.overall.unguarded.latency_ms.mean,21839
+{{DP.unguarded_fabricated_rate}},comparison.overall.unguarded.fabricated_rate.mean,0.132
+{{DP.unguarded_inapplicable_rate}},comparison.overall.unguarded.inapplicable_rate.mean,0.203
+{{DP.unguarded_applicable_rate}},comparison.overall.unguarded.applicable_rate.mean,0.665
+{{DP.unguarded_recall}},comparison.overall.unguarded.recall.mean,0.092
+{{DP.unguarded_latency_ms}},comparison.overall.unguarded.latency_ms.mean,69385
 {{DP.grounded_fabricated_rate}},comparison.overall.grounded.fabricated_rate.mean,0.000
 {{DP.grounded_applicable_rate}},comparison.overall.grounded.applicable_rate.mean,0.994
 {{DP.grounded_recall}},comparison.overall.grounded.recall.mean,1.000

@@ -33,7 +33,7 @@ how a language model behaves.
 | 3:15 | Approve one card, reject another. | "Nothing is reported until I decide. Approve and reject only change a database row and the audit log." |
 | 3:45 | Click **Export approved -> Markdown**; open the file. | "Only approved findings are exported, in an ISO 29147-style layout, with a disclaimer that nothing was verified or exploited." |
 | 4:15 | Press the **KILL SWITCH**; show HALTED; reload the extension; show it is still halted; press Re-arm. | "It closes the connection, removes the capture listeners and clears live data. It stays halted across restarts until I re-arm." |
-| 5:00 | Switch to `RESULTS.md`: scores, hallucination table, adversarial table, "What was not measured". | "On the benchmark targets the gate showed no CVE id that is not in NVD, and the worst-case adversarial cases were all handled. The default numbers are pipeline results from a scripted model on synthetic fixtures, stamped as such. Measured since then, each with its results file: a live Gemini comparison on the same fixtures (`RESULTS.md`, section Latest declared comparison), the five Docker targets with the mock model, the T6 back-port probe, and three real self-hosted apps (`RESULTS.md`, section Real sites). What I have **not** measured: the Docker targets with a live model, real Chrome beyond this demo, human agreement, and whether the T6 candidates are really fixed by back-ports." |
+| 5:00 | Switch to `RESULTS.md`: scores, hallucination table, adversarial table, "What was not measured". | "On the benchmark targets the gate showed no CVE id that is not in NVD, and the worst-case adversarial cases were all handled. The default numbers are pipeline results from a scripted model on synthetic fixtures, stamped as such. Measured since then, each with its results file: a live Gemini comparison on the same fixtures (`RESULTS.md`, section Latest declared comparison), the five Docker targets with the mock model and with Gemini, the T6 back-port probe, and three real self-hosted apps (`RESULTS.md`, section Real sites). What I have **not** measured: real Chrome beyond this demo, human agreement, and whether the T6 candidates are really fixed by back-ports." |
 | 6:00 | Open `CLAIMS_VS_EVIDENCE.md`. | "Every claim has a status. Where I have no evidence it says NOT MEASURED YET, and the claims I cannot support are marked." |
 | 6:30 | Questions. | |
 
@@ -46,7 +46,7 @@ how a language model behaves.
 | Extension will not load or connect | `cd extension; npm run preview`, open `http://localhost:5179/`: the real panel with fake data (say that it is fake). |
 | Backend problem | `cd backend; ..\.venv\Scripts\python.exe -m app.agent.run --target T1 --provider mock --verbose` prints the same run in the terminal, from fixtures. |
 | A page does not trigger | Check the Scope chip is green and reload the page; look at the status pill (HALTED? Not paired?). |
-| Docker | Not used in the demo. Say the five Docker targets were run once with the mock model (`evaluation/results/docker-mock/results.json`: same CVE sets as the fixtures, table in `RESULTS.md`, "Docker targets versus fixtures"); the Docker targets with a live model are **not measured** (no committed results file). |
+| Docker | Not used in the demo. Say the five Docker targets were run once with the mock model (`evaluation/results/docker-mock/results.json`: same CVE sets as the fixtures, table in `RESULTS.md`, "Docker targets versus fixtures"); the Docker targets were also run with a live Gemini model (`evaluation/results/docker-gemini/results.json`, model gemini-3.5-flash-lite, 3 runs per target, all 5 targets completed): the unguarded arm returned 25 CVEs on average (fabricated 0.132, inapplicable 0.203, applicable 0.665, recall 0.092); the grounded pipeline returned 179 (fabricated 0.000, inapplicable 0.006, applicable 0.994, recall 1.000). The determinism check flagged T2 and T4; in every run of those two the CVE set was the expected one, and what else differed is not recorded (`RESULTS.md`, section Docker targets with a live model). |
 
 ## Questions you may get, and honest answers
 
@@ -59,13 +59,15 @@ how a language model behaves.
   declared comparison"). Asked with no tools and no gate, the model returned on average 21 CVEs, of which 0.111 were
   fabricated, 0.173 did not apply to the version (inapplicable) and 0.717 applied, with recall 0.086 against the
   oracle. The grounded pipeline returned 179 CVEs: fabricated 0.000, inapplicable 0.006, applicable 0.994, recall
-  1.000. Say that this is a small, synthetic setup and one model, not a general statement about language models.
+  1.000. On the Docker containers (`evaluation/results/docker-gemini/results.json`, model gemini-3.5-flash-lite, 3 runs per target) the unguarded arm returned 25 CVEs on average: fabricated 0.132, inapplicable 0.203, applicable 0.665, recall 0.092; the grounded pipeline returned 179: fabricated 0.000, inapplicable 0.006, applicable 0.994, recall 1.000.
+  Say that this is a small setup and one model, not a general statement about language models.
 - **How do you know the ground truth is right?** It is NVD's own statement, derived by an independent oracle from the
   raw snapshot. I have not compared a sample with nvd.nist.gov by hand yet. Shared data source means it checks my
   code, not NVD.
 - **Your results come from a mock model.** Yes, and they are stamped that way. The findings are decided by the matcher
-  and the gate, so they would not change with the model, but rounds, tool calls and latency would. The live Gemini run that exists is the
-  comparison above; the default benchmark and the Docker run have no committed live-model results.
+  and the gate, so they would not change with the model, but rounds, tool calls and latency would. Live Gemini runs exist for the
+  comparison above (synthetic fixtures) and for the Docker containers (`evaluation/results/docker-gemini/results.json`);
+  the default benchmark numbers are still the mock run.
 - **Does it work on real sites?** On three self-hosted apps (DVWA, Jenkins, phpMyAdmin), with the mock model and
   telemetry from the extension (`evaluation/results/real-sites/20261016T063258Z/results.json`): 3 of 3 sites scored,
   6 components, 4 versions correct, 0 wrong, 1 not observed (phpMyAdmin), 1 missed (PHP on DVWA). Say that three apps

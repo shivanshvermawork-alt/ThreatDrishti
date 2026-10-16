@@ -110,6 +110,7 @@ def render_results_md(
     docker_path: str | None = None,
     live_comparison: dict[str, Any] | None = None,
     real_sites: dict[str, Any] | None = None,
+    docker_live: dict[str, Any] | None = None,
 ) -> str:
     run, inputs, agg = results["run"], results["inputs"], results["aggregate"]
     snap = inputs["nvd_snapshot"]
@@ -286,6 +287,7 @@ def render_results_md(
         ],
         "",
         *_docker_section(results, docker, docker_path),
+        *_docker_live_section(results, docker_live),
         *_real_sites_section(real_sites),
         "## Limits",
         "",
@@ -418,6 +420,112 @@ def _live_comparison_section(live: dict[str, Any] | None, own_path: str) -> list
     return lines
 
 
+def _determinism_sentence(
+    target: str, flagged: bool, runs: list[dict[str, Any]], repeat: int
+) -> str:
+    """One plain sentence about the repeat runs of one target, from what the results file records."""
+    if not flagged:
+        return (
+            f"{target}: identical in all {repeat} runs (the same surfaced CVEs with their severity and "
+            "confidence, the same stop reason, rounds, tool calls and per-round confidence; timing and "
+            "token counts are not compared)."
+        )
+    if not runs:
+        return (
+            f"{target}: the runs differed, but this results file saved no per-run data, so what "
+            "differed is not recorded."
+        )
+    same_set = all(
+        r["returned"] == r["applicable"] == r["expected"]
+        and r["fabricated"] == 0
+        and r["inapplicable"] == 0
+        for r in runs
+    )
+    tokens = ", ".join(f"{r['input_tokens']}/{r['output_tokens']}" for r in runs)
+    lead = (
+        f"the {len(runs)} runs surfaced the same {runs[0]['expected']} CVEs (in every run exactly the "
+        "expected set: nothing fabricated, nothing extra, recall 1.000), so the CVE set did not change"
+        if same_set
+        else "the CVE counts per run were "
+        + ", ".join(f"{r['returned']} returned ({r['applicable']} applicable)" for r in runs)
+    )
+    return (
+        f"{target}: {lead}; something else the check compares (stop reason, rounds, tool calls, "
+        "confidence or a per-CVE field) differed in at least one run, but the results file keeps those "
+        "only for the first run, so which one is not recorded; input/output tokens per run were "
+        f"{tokens}."
+    )
+
+
+def _docker_live_section(results: dict[str, Any], live: dict[str, Any] | None) -> list[str]:
+    """Docker targets run with a live model (``docker-<provider>`` with a non-mock provider)."""
+    lines = ["## Docker targets with a live model", ""]
+    if live is None:
+        return [
+            *lines,
+            "Not measured: no committed Docker run with a live model. Run "
+            "`python evaluation\\run_benchmark.py --source docker --provider gemini --allow-live-llm "
+            "--min-interval 15 --compare --repeat 3`.",
+            "",
+        ]
+    docker, path = live["results"], live["path"]
+    run, det = docker["run"], docker["determinism"]
+    failed = run.get("failed_targets") or {}
+    lines += [
+        f"Source: `{path}`; provider **{run['provider']}**, model {run.get('model') or 'not recorded'}, "
+        f"{run['repeat']} run(s) per target, started {run['started_at'][:19]} UTC, "
+        f"{'finished ' + run['finished_at'][:19] + ' UTC' if run.get('finished_at') else 'not finished'}. "
+        f"**{(run.get('stamp') or '').upper()}**",
+        "",
+        "Same pipeline and oracle as the sections above; the telemetry is one real `GET /` per Docker "
+        "container. Targets completed: "
+        f"{len(run.get('completed_targets') or docker['targets'])} of {len(run['targets'])}"
+        + (f"; failed: {', '.join(failed)}" if failed else "; none failed")
+        + ". The image ids and registry digests are recorded in the results file.",
+        "",
+    ]
+    header = [
+        "Target", "Surfaced / TP / FP / FN", "Stop reason", "Rounds", "Tool calls", "Same CVE set as the fixture run",
+    ]  # fmt: skip
+    rows = []
+    for target, entry in docker["targets"].items():
+        s, a = entry["score"], entry["agent"]
+        fixture = results["targets"].get(target)
+        same = (
+            "-"
+            if fixture is None
+            else ("yes" if _cve_ids(fixture) == _cve_ids(entry) else "**no**")
+        )
+        rows.append(
+            [
+                target,
+                f"{s['surfaced']} / {s['tp']} / {s['fp']} / {s['fn']}",
+                a["stop_reason"],
+                str(a["rounds"]),
+                str(a["tool_calls"]),
+                same,
+            ]
+        )
+    lines += [*_table(header, rows), ""]
+    differed = det.get("differences") or []
+    lines += [
+        f"**Determinism ({det['repeat']} runs per target): "
+        + ("identical" if det.get("identical") else f"DIFFERED for {', '.join(differed)}")
+        + ".** The check compares the surfaced CVEs, stop reason, rounds, tool calls, per-round "
+        "confidence and the other agent fields of every run with the first run (timing and token counts "
+        "are not compared). A live model is not deterministic, so a difference is expected; what matters "
+        "is whether it reaches the CVE list, which comes from the matcher.",
+        "",
+    ]
+    per_run = (docker.get("comparison_runs") or {}).get("b_runs", {})
+    lines += [
+        f"- {_determinism_sentence(t, t in differed, per_run.get(t, []), det['repeat'])}"
+        for t in docker["targets"]
+    ]
+    lines.append("")
+    return lines
+
+
 def _real_sites_section(real: dict[str, Any] | None) -> list[str]:
     """The newest real-site run, with the curated notes that sit next to it (survives regeneration)."""
     if real is None:
@@ -480,11 +588,19 @@ def docs_extras(results_root: Path, provider: str, repo_root: Path) -> dict[str,
         "docker_path": None,
         "live_comparison": None,
         "real_sites": None,
+        "docker_live": None,
     }
     docker_file = results_root / f"docker-{provider}" / "results.json"
     extras["docker_path"] = rel(docker_file)
     if docker_file.is_file():
         extras["docker"] = load_results(docker_file)
+    for folder in sorted(results_root.glob("docker-*")):
+        file = folder / "results.json"
+        if file.is_file():
+            loaded = load_results(file)
+            if loaded["run"]["provider"] != "mock":  # the live-model Docker run, shown on its own
+                extras["docker_live"] = {"results": loaded, "path": rel(file)}
+                break
     latest = results_root / "comparison-latest.json"
     if latest.is_file():
         try:

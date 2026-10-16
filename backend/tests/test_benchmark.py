@@ -1051,12 +1051,21 @@ class TestDemoAndResultsNumbersComeFromFiles:
         demo = (REPO / "docs" / "DEMO.md").read_text(encoding="utf-8").replace("\n", " ")
         t6 = json.loads((self.RESULTS / "docker-t6" / "results.json").read_text(encoding="utf-8"))
         assert f"reported {t6['reported_count']} CVEs" in demo
-        latest = json.loads((self.RESULTS / "comparison-latest.json").read_text(encoding="utf-8"))
-        if latest["status"] == "measured":
+        for folder in ("fixture-gemini", "docker-gemini"):  # the live comparisons the demo quotes
+            file = self.RESULTS / folder / "results.json"
+            if not file.is_file():
+                continue
+            block = json.loads(file.read_text(encoding="utf-8"))["comparison"]
+            if block["status"] != "measured":
+                continue
+            assert f"evaluation/results/{folder}/results.json" in demo, folder
             for arm in ("unguarded", "grounded"):
                 for key in ("fabricated_rate", "inapplicable_rate", "applicable_rate", "recall"):
-                    assert f"{latest['overall'][arm][key]['mean']:.3f}" in demo, (arm, key)
-            assert f"{latest['overall']['grounded']['returned']['mean']:.0f} CVEs" in demo
+                    assert f"{block['overall'][arm][key]['mean']:.3f}" in demo, (folder, arm, key)
+                assert f"{block['overall'][arm]['returned']['mean']:.0f} CVEs" in demo, (
+                    folder,
+                    arm,
+                )
         found = sorted((self.RESULTS / "real-sites").glob("*/results.json"))
         if found:
             agg = json.loads(found[-1].read_text(encoding="utf-8"))["aggregate"]
@@ -1065,3 +1074,63 @@ class TestDemoAndResultsNumbersComeFromFiles:
             assert f"{agg['components']} components, {out['correct']} versions correct" in demo
             assert f"{out['wrong']} wrong, {out['not_observed']} not observed" in demo
             assert f"{out['missed']} missed" in demo
+
+
+class TestDockerLiveSection:
+    DOCKER = EVALUATION / "results" / "docker-gemini" / "results.json"
+
+    def runs(self, **overrides: Any) -> list[dict[str, Any]]:
+        base = {
+            "returned": 6, "fabricated": 0, "inapplicable": 0, "applicable": 6, "expected": 6,
+            "input_tokens": 100, "output_tokens": 10,
+        }  # fmt: skip
+        return [{**base, **overrides} for _ in range(3)]
+
+    def test_an_identical_target_says_so(self) -> None:
+        text = report._determinism_sentence("T1", False, self.runs(), 3)
+        assert (
+            text.startswith("T1: identical in all 3 runs")
+            and "timing and token counts are not compared" in text
+        )
+
+    def test_a_flagged_target_with_the_expected_set_every_run_says_the_cve_set_did_not_change(
+        self,
+    ) -> None:
+        text = report._determinism_sentence("T2", True, self.runs(), 3)
+        assert (
+            "the 3 runs surfaced the same 6 CVEs" in text and "the CVE set did not change" in text
+        )
+        assert "which one is not recorded" in text and "100/10, 100/10, 100/10" in text
+
+    def test_a_flagged_target_whose_runs_disagree_in_count_gives_the_counts_instead(self) -> None:
+        runs = self.runs()
+        runs[1] = {**runs[1], "returned": 7, "applicable": 6, "inapplicable": 1}
+        text = report._determinism_sentence("T4", True, runs, 3)
+        assert "did not change" not in text and "7 returned (6 applicable)" in text
+
+    def test_a_flagged_target_without_saved_runs_says_nothing_is_recorded(self) -> None:
+        text = report._determinism_sentence("T4", True, [], 3)
+        assert "not recorded" in text
+
+    def test_the_committed_docker_gemini_run_is_described_in_results_md(self) -> None:
+        if not self.DOCKER.is_file():
+            pytest.skip("no committed Docker run with a live model")
+        data = json.loads(self.DOCKER.read_text(encoding="utf-8"))
+        text = (REPO / "docs" / "RESULTS.md").read_text(encoding="utf-8").replace("\r\n", "\n")
+        assert "## Docker targets with a live model" in text
+        assert f"provider **{data['run']['provider']}**, model {data['run']['model']}" in text
+        assert f"{data['run']['repeat']} run(s) per target" in text
+        det = data["determinism"]
+        if not det["identical"]:
+            assert f"DIFFERED for {', '.join(det['differences'])}" in text
+        for target in data["targets"]:
+            assert f"- {target}: " in text  # one sentence per target
+        # what the file proves and what it does not: nothing may claim a cause that is not recorded
+        for target in det["differences"]:
+            runs = data["comparison_runs"]["b_runs"][target]
+            same_set = all(
+                r["returned"] == r["applicable"] == r["expected"]
+                and r["fabricated"] == r["inapplicable"] == 0
+                for r in runs
+            )
+            assert same_set == (f"the {len(runs)} runs surfaced the same" in text)

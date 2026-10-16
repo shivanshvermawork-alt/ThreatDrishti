@@ -259,18 +259,37 @@ def backport_t6(_results: dict[str, Any]) -> Result:
     )
 
 
-def latest_comparison() -> tuple[dict[str, Any], dict[str, Any], str] | None:
-    """(comparison block, the results file it was copied from, that file's path) of
-    ``comparison-latest.json``, or None when it is missing, declares no source or disagrees with it."""
+class LatestError(Exception):
+    """comparison-latest.json is missing, declares no source, or does not follow its source."""
+
+
+def read_latest(path: Path, root: Path) -> tuple[dict[str, Any], dict[str, Any], str]:
+    """(comparison block, the results file it declares, that file's path) of a latest file.
+
+    ``root`` is the folder the declared path is relative to (the repository). Raises ``LatestError``
+    when the file cannot be read or does not follow the results file it names.
+    """
+    from benchmark import compare
+
     try:
-        latest = json.loads((RESULTS_ROOT / "comparison-latest.json").read_text(encoding="utf-8"))
-        declared = str(latest.pop("source_results"))
-        source = json.loads((HERE.parent / declared).read_text(encoding="utf-8"))
-    except (OSError, ValueError, KeyError):
+        latest = json.loads(path.read_text(encoding="utf-8"))
+        declared = str(latest["source"]["results_file"])
+        source = json.loads((root / declared).read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise LatestError(f"{path.name} cannot be read together with its source ({exc})") from exc
+    problems = compare.check_declared(latest, source)
+    if problems:
+        raise LatestError("; ".join(problems))
+    return {k: v for k, v in latest.items() if k != "source"}, source, declared
+
+
+def latest_comparison() -> tuple[dict[str, Any], dict[str, Any], str] | None:
+    """``read_latest`` of the committed ``comparison-latest.json``, or None when it does not follow
+    its source (the report then falls back to the comparison inside the run it reports)."""
+    try:
+        return read_latest(RESULTS_ROOT / "comparison-latest.json", HERE.parent)
+    except LatestError:
         return None
-    if source.get("comparison") != latest:
-        return None
-    return latest, source, declared
 
 
 def latest_real_sites() -> Path | None:

@@ -14,11 +14,20 @@ export interface ArmOverall {
   recall: Spread;
 }
 
+export interface ComparisonSource {
+  results_file?: string;
+  provider?: string;
+  model?: string;
+  repeat?: number;
+  label?: string;
+}
+
 export interface ComparisonData {
   status?: string; // "measured" | "pipeline test" | "not available"
   stamp?: string | null;
   provider?: string;
   model?: string | null;
+  source?: ComparisonSource;
   runs?: number;
   fixtures?: string;
   started_at?: string;
@@ -57,6 +66,14 @@ function row(label: string, arm: ArmOverall): GroundingRow {
   };
 }
 
+/** " (model)" for a live run, " (model not recorded)" when the run predates the field, "" for a mock run. */
+function modelPart(data: ComparisonData): string {
+  if ((data.source?.provider ?? data.provider) === "mock") return "";
+  const model = data.source?.model ?? data.model;
+  if (!model) return "";
+  return model === "not recorded" ? " (model not recorded)" : ` (${model})`;
+}
+
 export function groundingView(data: ComparisonData | null | undefined): GroundingView {
   if (!data || data.status === "not available" || !data.overall?.grounded) {
     return {
@@ -78,7 +95,7 @@ export function groundingView(data: ComparisonData | null | undefined): Groundin
   return {
     available: true,
     headline: "Why grounding matters",
-    provenance: `Measured on ${data.fixtures ?? "unknown fixtures"}, ${data.runs ?? "?"} run(s) per target, provider ${data.provider ?? "unknown"}${data.model ? ` (${data.model})` : ""}, ${date}.`,
+    provenance: `Measured on ${data.fixtures ?? "unknown fixtures"}, ${data.runs ?? "?"} run(s) per target, provider ${data.provider ?? "unknown"}${modelPart(data)}, ${date}.`,
     stamp: data.stamp ?? null,
     rows,
     note:

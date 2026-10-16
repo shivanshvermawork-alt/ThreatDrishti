@@ -171,3 +171,56 @@ def build(
     if a_measured:
         result["overall"]["unguarded"] = overall([a_runs[t] for t in targets])
     return result
+
+
+# --------------------------------------------------------------------------- the "latest" file
+
+PIPELINE_LABEL = "PIPELINE TEST"
+NOT_RECORDED = "not recorded"
+MOCK_MODEL = "not applicable (mock provider)"
+
+
+def source_metadata(
+    comparison: dict[str, Any], run: dict[str, Any] | None, results_file: str
+) -> dict[str, Any]:
+    """The ``source`` block of ``comparison-latest.json``: where the numbers come from."""
+    provider = comparison["provider"]
+    mock = provider == "mock"
+    model = comparison.get("model") or (run or {}).get("model")
+    return {
+        "results_file": results_file,
+        "provider": provider,
+        "model": MOCK_MODEL if mock else (model or NOT_RECORDED),
+        "repeat": comparison["runs"],
+        "label": PIPELINE_LABEL if mock else f"LIVE {provider.upper()} RUN: MEASURED",
+    }
+
+
+def declare(
+    comparison: dict[str, Any], run: dict[str, Any] | None, results_file: str
+) -> dict[str, Any]:
+    """The content of ``comparison-latest.json``: the comparison block plus its declared source."""
+    return {**comparison, "source": source_metadata(comparison, run, results_file)}
+
+
+def check_declared(latest: dict[str, Any], source_results: dict[str, Any]) -> list[str]:
+    """Problems with a latest file against the results file it declares (empty = it follows it)."""
+    meta = latest.get("source")
+    if not isinstance(meta, dict) or not meta.get("results_file"):
+        return ["comparison-latest.json declares no source (a 'source' block with 'results_file')"]
+    body = {k: v for k, v in latest.items() if k != "source"}
+    declared = meta["results_file"]
+    problems: list[str] = []
+    comparison = source_results.get("comparison")
+    if comparison != body:
+        problems.append(f"the comparison differs from the comparison section of {declared}")
+    if comparison:
+        expected = source_metadata(comparison, source_results.get("run"), declared)
+        problems += [
+            f"source.{key} is {meta.get(key)!r} but {declared} says {value!r}"
+            for key, value in expected.items()
+            if meta.get(key) != value
+        ]
+    if (source_results.get("run") or {}).get("provider") != body.get("provider"):
+        problems.append(f"the provider is not the provider of the run in {declared}")
+    return problems

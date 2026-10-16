@@ -5,6 +5,7 @@
     python evaluation\\run_benchmark.py --source docker               starts the containers (needs Docker)
     python evaluation\\run_benchmark.py docs                          refresh docs/RESULTS.md and the
                                                                      generated blocks from the results file
+    python evaluation\\run_benchmark.py latest --from-results <results.json>  rebuild comparison-latest.json from a results file (no model call)
     python evaluation\\run_benchmark.py check-tags                    do the image tags in the compose file exist?
                                                                      (writes evaluation/docker/verified_tags.json)
 
@@ -27,7 +28,7 @@ for path in (HERE, REPO_ROOT / "backend"):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
-from benchmark import docker_ctl, docker_session, docker_tags, report, runner  # noqa: E402
+from benchmark import compare, docker_ctl, docker_session, docker_tags, report, runner  # noqa: E402
 
 DOC_TARGETS = {
     "results-md": REPO_ROOT / "docs" / "RESULTS.md",
@@ -39,7 +40,9 @@ DEFAULT_RESULTS = runner.RESULTS_DIR / "fixture-mock" / "results.json"
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="run_benchmark.py", description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", nargs="?", choices=["run", "docs", "check-tags"], default="run")
+    parser.add_argument(
+        "command", nargs="?", choices=["run", "docs", "check-tags", "latest"], default="run"
+    )
     parser.add_argument("--source", choices=["fixture", "docker"], default="fixture")
     parser.add_argument("--provider", choices=["mock", "gemini"], default="mock")
     parser.add_argument(
@@ -93,6 +96,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--results", type=Path, default=DEFAULT_RESULTS, help="docs: the results file to render"
     )
+    parser.add_argument(
+        "--from-results",
+        type=Path,
+        default=None,
+        help="latest: the results file (with a comparison) that comparison-latest.json is built from",
+    )
     return parser
 
 
@@ -116,13 +125,23 @@ def write_results(results: dict, out_dir: Path) -> None:
 LATEST = runner.RESULTS_DIR / "comparison-latest.json"
 
 
-def update_latest(results: dict, out_dir: Path, latest: Path = LATEST) -> str:
-    """Write ``comparison-latest.json``: the comparison block plus ``source_results``, the results file
-    it was copied from. A pipeline-test (mock) comparison never replaces a measured (live) one, and a
-    run written outside ``evaluation/results`` never becomes the latest."""
+def update_latest(
+    results: dict,
+    out_dir: Path,
+    latest: Path = LATEST,
+    results_dir: Path = runner.RESULTS_DIR,
+    root: Path = REPO_ROOT,
+) -> str:
+    """Write ``comparison-latest.json`` from one named results file, recording that source.
+
+    The file is the comparison block plus a ``source`` block (results file, provider, model, repeat
+    count, label: PIPELINE TEST for mock, LIVE ... for a real model). A pipeline-test (mock)
+    comparison never replaces a measured (live) one, and a run written outside ``evaluation/results``
+    never becomes the latest.
+    """
     comparison = results["comparison"]
     source = out_dir / "results.json"
-    if not source.resolve().is_relative_to(runner.RESULTS_DIR.resolve()):
+    if not source.resolve().is_relative_to(results_dir.resolve()):
         return "comparison-latest.json not updated: this run was written outside evaluation/results"
     if latest.is_file():
         try:
@@ -134,9 +153,40 @@ def update_latest(results: dict, out_dir: Path, latest: Path = LATEST) -> str:
                 "comparison-latest.json kept: it holds a measured (live) comparison and this one is a "
                 "pipeline test; delete the file first to replace it"
             )
-    declared = {**comparison, "source_results": source.resolve().relative_to(REPO_ROOT).as_posix()}
+    declared = compare.declare(
+        comparison, results.get("run"), source.resolve().relative_to(root.resolve()).as_posix()
+    )
     latest.write_text(json.dumps(declared, indent=2) + chr(10), encoding="utf-8")
-    return f"comparison-latest.json updated (source: {declared['source_results']})"
+    return f"comparison-latest.json updated (source: {declared['source']['results_file']})"
+
+
+def write_latest_from(
+    results_file: Path,
+    latest: Path = LATEST,
+    results_dir: Path = runner.RESULTS_DIR,
+    root: Path = REPO_ROOT,
+) -> str:
+    """Regenerate ``comparison-latest.json`` from an existing results file. No model is called.
+
+    This is the explicit way to choose which run the card and the report show (live or mock); unlike
+    ``update_latest`` it does not protect a measured file from a mock source.
+    """
+    if not results_file.is_file():
+        raise runner.BenchmarkError(f"no results file at {results_file}")
+    if not results_file.resolve().is_relative_to(results_dir.resolve()):
+        raise runner.BenchmarkError("the results file must be inside evaluation/results")
+    results = json.loads(results_file.read_text(encoding="utf-8"))
+    if not results.get("comparison"):
+        raise runner.BenchmarkError(
+            f"{results_file} has no comparison (it was not run with --compare)"
+        )
+    declared = compare.declare(
+        results["comparison"],
+        results.get("run"),
+        results_file.resolve().relative_to(root.resolve()).as_posix(),
+    )
+    latest.write_text(json.dumps(declared, indent=2) + chr(10), encoding="utf-8")
+    return f"comparison-latest.json regenerated from {declared['source']['results_file']}"
 
 
 def command_run(args: argparse.Namespace) -> int:
@@ -267,12 +317,26 @@ def command_check_tags(_args: argparse.Namespace) -> int:
     return 0 if document["all_found"] else 1
 
 
+def command_latest(args: argparse.Namespace) -> int:
+    if args.from_results is None:
+        print("error: latest needs --from-results <path to a results.json>", file=sys.stderr)
+        return 2
+    try:
+        print(write_latest_from(args.from_results))
+    except runner.BenchmarkError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "docs":
         return command_docs(args)
     if args.command == "check-tags":
         return command_check_tags(args)
+    if args.command == "latest":
+        return command_latest(args)
     return command_run(args)
 
 

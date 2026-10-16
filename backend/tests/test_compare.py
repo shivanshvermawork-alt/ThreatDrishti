@@ -242,29 +242,71 @@ class TestEndpoint:
         if body["status"] != "not available":
             assert body["schema"] == compare.SCHEMA and "overall" in body
 
-    def test_the_committed_file_equals_the_comparison_of_the_results_file_it_declares(self) -> None:
-        results_root = REPO / "evaluation" / "results"
-        latest = json.loads((results_root / "comparison-latest.json").read_text(encoding="utf-8"))
-        declared = latest.pop("source_results", None)
-        assert declared, "comparison-latest.json must declare the results file it was copied from"
-        source_path = (REPO / declared).resolve()
-        assert source_path.is_relative_to(results_root.resolve()) and source_path.is_file()
-        source = json.loads(source_path.read_text(encoding="utf-8"))
-        assert latest == source["comparison"]
+    def test_the_committed_file_follows_the_results_file_it_declares(self) -> None:
+        """Live or mock: it must equal the comparison of the results file its source names."""
+        from evaluation import claims
+
+        latest_path = REPO / "evaluation" / "results" / "comparison-latest.json"
+        block, source, declared = claims.read_latest(latest_path, REPO)  # raises when they disagree
+        meta = json.loads(latest_path.read_text(encoding="utf-8"))["source"]
+        assert (
+            (REPO / declared).resolve().is_relative_to((REPO / "evaluation" / "results").resolve())
+        )
+        assert block == source["comparison"]
+        assert meta["provider"] == source["run"]["provider"] == block["provider"]
+        assert meta["repeat"] == block["runs"] and meta["results_file"] == declared
 
     def test_the_stamping_rules_hold_for_whatever_the_source_is(self) -> None:
         latest = json.loads(
             (REPO / "evaluation" / "results" / "comparison-latest.json").read_text(encoding="utf-8")
         )
-        source = json.loads((REPO / latest["source_results"]).read_text(encoding="utf-8"))
-        assert latest["provider"] == source["run"]["provider"]
-        if latest["provider"] == "mock":  # a mock source stays a pipeline test, nothing measured
+        meta = latest["source"]
+        if meta["provider"] == "mock":  # a mock source stays a pipeline test, nothing measured
             assert latest["status"] == "pipeline test" and "pipeline test" in latest["stamp"]
             assert latest["arms"]["unguarded"]["status"] == "not measured"
-        else:  # a live source is measured, has the unguarded arm and names its provider
+            assert meta["label"] == "PIPELINE TEST"
+        else:  # a live source is measured, has the unguarded arm and says which model it was
             assert latest["status"] == "measured" and latest["stamp"] is None
             assert latest["arms"]["unguarded"]["status"] == "measured"
             assert latest["overall"]["unguarded"]["returned"]["mean"] is not None
+            assert meta["label"].startswith("LIVE ") and meta["label"].endswith("MEASURED")
+            assert meta["model"]  # a model name, or the words "not recorded" for an older run
+
+    def test_a_file_that_disagrees_with_its_source_is_refused(self, tmp_path: Path) -> None:
+        from evaluation import claims
+
+        live = TestLatestFile.block("gemini", "measured", "gem-x")
+        source = tmp_path / "evaluation" / "results" / "run" / "results.json"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            json.dumps({"comparison": live, "run": {"provider": "gemini"}}), encoding="utf-8"
+        )
+        declared = "evaluation/results/run/results.json"
+        latest = tmp_path / "comparison-latest.json"
+
+        def write(**changes: Any) -> None:
+            document = compare.declare(live, {"provider": "gemini"}, declared)
+            document.update(changes)
+            latest.write_text(json.dumps(document), encoding="utf-8")
+
+        write()
+        assert claims.read_latest(latest, tmp_path)[0] == live  # the honest file is accepted
+        write(runs=99)  # a number that is not the source's
+        with pytest.raises(claims.LatestError, match="differs from the comparison section"):
+            claims.read_latest(latest, tmp_path)
+        write(provider="mock")  # a mock label on a live source
+        with pytest.raises(claims.LatestError, match="provider"):
+            claims.read_latest(latest, tmp_path)
+        write(source={**compare.declare(live, None, declared)["source"], "label": "PIPELINE TEST"})
+        with pytest.raises(claims.LatestError, match="source.label"):
+            claims.read_latest(latest, tmp_path)
+        write(source={"provider": "gemini"})  # no results_file
+        with pytest.raises(claims.LatestError):
+            claims.read_latest(latest, tmp_path)
+        source.unlink()  # the declared file is gone
+        write()
+        with pytest.raises(claims.LatestError, match="cannot be read"):
+            claims.read_latest(latest, tmp_path)
 
 
 # ----------------------------------------------------------------------------- the latest file
@@ -273,14 +315,15 @@ class TestEndpoint:
 class TestLatestFile:
     OUT = runner.RESULTS_DIR / "fixture-test-latest"
 
-    def block(self, provider: str, status: str, model: str | None = None) -> dict[str, Any]:
+    @staticmethod
+    def block(provider: str, status: str, model: str | None = None) -> dict[str, Any]:
         return {
             "schema": 1,
             "status": status,
             "stamp": None if status == "measured" else compare.MOCK_STAMP,
             "provider": provider,
             "model": model,
-            "runs": 1,
+            "runs": 3,
             "targets": ["T1"],
             "started_at": "2026-10-16T00:00:00+00:00",
             "fixtures": "1 synthetic fixtures",
@@ -289,16 +332,40 @@ class TestLatestFile:
             "overall": {},
         }
 
-    def update(self, latest: Path, block: dict[str, Any], out: Path | None = None) -> str:
-        results = {"comparison": block, "run": {"failed_targets": {}}}
-        return run_benchmark.update_latest(results, out or self.OUT, latest)
+    def update(self, latest: Path, block: dict[str, Any], run: dict[str, Any] | None = None) -> str:
+        results = {"comparison": block, "run": run or {"failed_targets": {}}}
+        return run_benchmark.update_latest(results, self.OUT, latest)
 
-    def test_update_writes_the_block_with_its_declared_source(self, tmp_path: Path) -> None:
+    def test_update_records_the_source_provider_model_repeat_and_label(
+        self, tmp_path: Path
+    ) -> None:
         latest = tmp_path / "comparison-latest.json"
-        message = self.update(latest, self.block("mock", "pipeline test"))
+        message = self.update(latest, self.block("gemini", "measured", "gem-x"))
+        meta = json.loads(latest.read_text(encoding="utf-8"))["source"]
+        assert meta == {
+            "results_file": "evaluation/results/fixture-test-latest/results.json",
+            "provider": "gemini",
+            "model": "gem-x",
+            "repeat": 3,
+            "label": "LIVE GEMINI RUN: MEASURED",
+        }
+        assert "updated" in message
+
+    def test_a_mock_source_is_labelled_a_pipeline_test(self, tmp_path: Path) -> None:
+        latest = tmp_path / "comparison-latest.json"
+        self.update(latest, self.block("mock", "pipeline test"))
         saved = json.loads(latest.read_text(encoding="utf-8"))
-        assert saved["source_results"] == "evaluation/results/fixture-test-latest/results.json"
-        assert "updated" in message and saved["status"] == "pipeline test"
+        assert saved["source"]["label"] == "PIPELINE TEST" and saved["status"] == "pipeline test"
+        assert saved["source"]["model"] == "not applicable (mock provider)"
+
+    def test_a_missing_model_is_written_as_not_recorded_and_read_from_the_run_if_it_is_there(
+        self, tmp_path: Path
+    ) -> None:
+        latest = tmp_path / "comparison-latest.json"
+        self.update(latest, self.block("gemini", "measured"))
+        assert json.loads(latest.read_text(encoding="utf-8"))["source"]["model"] == "not recorded"
+        self.update(latest, self.block("gemini", "measured"), {"model": "from-the-run"})
+        assert json.loads(latest.read_text(encoding="utf-8"))["source"]["model"] == "from-the-run"
 
     def test_a_mock_comparison_never_replaces_a_live_one(self, tmp_path: Path) -> None:
         latest = tmp_path / "comparison-latest.json"
@@ -307,48 +374,55 @@ class TestLatestFile:
         assert "kept" in message
         assert json.loads(latest.read_text(encoding="utf-8"))["status"] == "measured"
 
-    def test_a_live_comparison_replaces_a_mock_one_and_a_newer_live_one_replaces_it(
-        self, tmp_path: Path
-    ) -> None:
-        latest = tmp_path / "comparison-latest.json"
-        self.update(latest, self.block("mock", "pipeline test"))
-        self.update(latest, self.block("gemini", "measured", "m1"))
-        assert json.loads(latest.read_text(encoding="utf-8"))["model"] == "m1"
-        self.update(latest, self.block("gemini", "measured", "m2"))
-        assert json.loads(latest.read_text(encoding="utf-8"))["model"] == "m2"
-
     def test_a_run_written_outside_the_results_folder_is_never_the_latest(
         self, tmp_path: Path
     ) -> None:
         latest = tmp_path / "comparison-latest.json"
-        message = self.update(latest, self.block("mock", "pipeline test"), tmp_path / "elsewhere")
+        results = {"comparison": self.block("mock", "pipeline test"), "run": {}}
+        message = run_benchmark.update_latest(results, tmp_path / "elsewhere", latest)
         assert "outside evaluation/results" in message and not latest.exists()
 
-    def test_the_loader_accepts_only_a_file_that_equals_its_source(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    def test_the_latest_command_rebuilds_the_file_from_a_named_results_file_without_a_model(
+        self, tmp_path: Path
     ) -> None:
+        results_dir = tmp_path / "evaluation" / "results"
+        (results_dir / "live").mkdir(parents=True)
+        (results_dir / "mock").mkdir()
+        live = {
+            "comparison": self.block("gemini", "measured", "gem-x"),
+            "run": {"provider": "gemini"},
+        }
+        mock = {"comparison": self.block("mock", "pipeline test"), "run": {"provider": "mock"}}
+        (results_dir / "live" / "results.json").write_text(json.dumps(live), encoding="utf-8")
+        (results_dir / "mock" / "results.json").write_text(json.dumps(mock), encoding="utf-8")
+        latest = results_dir / "comparison-latest.json"
+        for name, provider in (("live", "gemini"), ("mock", "mock"), ("live", "gemini")):
+            message = run_benchmark.write_latest_from(
+                results_dir / name / "results.json", latest, results_dir, tmp_path
+            )
+            saved = json.loads(latest.read_text(encoding="utf-8"))
+            assert saved["source"]["results_file"] == f"evaluation/results/{name}/results.json"
+            assert saved["source"]["provider"] == provider and "regenerated" in message
         from evaluation import claims
 
-        block = self.block("gemini", "measured", "gem-x")
-        (tmp_path / "evaluation" / "results").mkdir(parents=True)
-        source = tmp_path / "evaluation" / "results" / "run" / "results.json"
-        source.parent.mkdir()
-        source.write_text(json.dumps({"comparison": block}), encoding="utf-8")
-        monkeypatch.setattr(claims, "HERE", tmp_path / "evaluation")
-        monkeypatch.setattr(claims, "RESULTS_ROOT", tmp_path / "evaluation" / "results")
-        latest = tmp_path / "evaluation" / "results" / "comparison-latest.json"
-        declared = "evaluation/results/run/results.json"
-        latest.write_text(json.dumps({**block, "source_results": declared}), encoding="utf-8")
-        found = claims.latest_comparison()
-        assert found is not None and found[0]["model"] == "gem-x" and found[2] == declared
-        latest.write_text(  # a latest file that no longer equals its source is refused
-            json.dumps({**block, "runs": 99, "source_results": declared}), encoding="utf-8"
-        )
-        assert claims.latest_comparison() is None
-        latest.unlink()
-        assert claims.latest_comparison() is None
+        assert claims.read_latest(latest, tmp_path)[0] == live["comparison"]
 
-    def test_the_report_generator_reads_the_live_comparison(self) -> None:
+    def test_the_latest_command_refuses_a_file_without_a_comparison_or_outside_results(
+        self, tmp_path: Path
+    ) -> None:
+        results_dir = tmp_path / "results"
+        results_dir.mkdir()
+        bare = results_dir / "results.json"
+        bare.write_text(json.dumps({"comparison": None, "run": {}}), encoding="utf-8")
+        with pytest.raises(runner.BenchmarkError, match="no comparison"):
+            run_benchmark.write_latest_from(bare, tmp_path / "x.json", results_dir, tmp_path)
+        outside = tmp_path / "other.json"
+        outside.write_text("{}", encoding="utf-8")
+        with pytest.raises(runner.BenchmarkError, match="inside evaluation/results"):
+            run_benchmark.write_latest_from(outside, tmp_path / "x.json", results_dir, tmp_path)
+        assert run_benchmark.main(["latest"]) == 2  # --from-results is required
+
+    def test_the_report_generator_reads_the_declared_comparison(self) -> None:
         import report as evaluation_report
 
         results_dir = REPO / "evaluation" / "results"
@@ -357,24 +431,15 @@ class TestLatestFile:
         )
         merged, source, name = evaluation_report.with_latest_comparison(results)
         latest = json.loads((results_dir / "comparison-latest.json").read_text(encoding="utf-8"))
+        declared = latest["source"]["results_file"]
         assert merged["comparison"]["provider"] == latest["provider"]
-        assert merged["comparison_source"] == latest["source_results"]
-        assert source is not None and name == Path(latest["source_results"]).parent.name
+        assert merged["comparison_source"] == declared
+        assert source is not None and name == Path(declared).parent.name
         assert merged["aggregate"] == results["aggregate"]  # scores stay those of the reported run
         values = {row[0]: row[2] for row in evaluation_report.placeholders(merged)}
         if latest["status"] == "measured":
             assert values["{{DP.unguarded_fabricated_rate}}"] != "not measured"
             assert values["{{DP.compare_provider}}"] == latest["provider"]
-
-    def test_the_model_name_is_recorded_for_a_live_run(
-        self, live_config: tuple[runner.RunConfig, FakeLiveModel]
-    ) -> None:
-        results = runner.run_sync(live_config[0])
-        model = runner.settings_for(live_config[0]).gemini_model
-        assert results["run"]["model"] == model and results["comparison"]["model"] == model
-
-    def test_a_mock_run_has_no_model(self) -> None:
-        assert runner.model_for(runner.RunConfig(provider="mock")) is None
 
     def test_generate_by_default_writes_the_live_arms_and_stamps_from_their_run(
         self, tmp_path: Path
@@ -392,3 +457,13 @@ class TestLatestFile:
         with (tmp_path / "assets" / "placeholders.csv").open(encoding="utf-8") as handle:
             values = {row["placeholder"]: row["value"] for row in csv.DictReader(handle)}
         assert values["{{DP.compare_provider}}"] == latest["provider"] != "mock"
+
+    def test_the_model_name_is_recorded_for_a_live_run(
+        self, live_config: tuple[runner.RunConfig, FakeLiveModel]
+    ) -> None:
+        results = runner.run_sync(live_config[0])
+        model = runner.settings_for(live_config[0]).gemini_model
+        assert results["run"]["model"] == model and results["comparison"]["model"] == model
+
+    def test_a_mock_run_has_no_model(self) -> None:
+        assert runner.model_for(runner.RunConfig(provider="mock")) is None

@@ -12,6 +12,35 @@ const arm = (fab: number | null, inap: number | null, app: number | null, recall
 });
 
 describe("grounding panel data", () => {
+  it("shows the provider and model from the declared source, or says the model was not recorded", () => {
+    const base = {
+      status: "measured",
+      provider: "gemini",
+      runs: 3,
+      fixtures: "5 synthetic fixtures",
+      started_at: "2026-10-15T16:15:08+00:00",
+      arms: { unguarded: { status: "measured" }, grounded: { status: "measured" } },
+      overall: { unguarded: arm(0.1, 0.2, 0.7, 0.5), grounded: arm(0, 0, 1, 1) },
+    };
+    const live = groundingView({
+      ...base,
+      source: { results_file: "evaluation/results/x/results.json", provider: "gemini", model: "gem-1", repeat: 3, label: "LIVE GEMINI RUN: MEASURED" },
+    });
+    assert.match(live.provenance, /provider gemini \(gem-1\), 2026-10-15/);
+    const old = groundingView({ ...base, source: { provider: "gemini", model: "not recorded" } });
+    assert.match(old.provenance, /provider gemini \(model not recorded\), 2026-10-15/);
+    const mock = groundingView({
+      ...base,
+      status: "pipeline test",
+      provider: "mock",
+      stamp: "pipeline test, not a measurement of LLM behaviour",
+      arms: { unguarded: { status: "not measured" }, grounded: { status: "pipeline test" } },
+      source: { provider: "mock", model: "not applicable (mock provider)", label: "PIPELINE TEST" },
+    });
+    assert.match(mock.provenance, /provider mock, 2026-10-15/);
+    assert.equal(mock.stamp, "pipeline test, not a measurement of LLM behaviour");
+  });
+
   it("names the model when the comparison records it", () => {
     const view = groundingView({
       status: "measured",

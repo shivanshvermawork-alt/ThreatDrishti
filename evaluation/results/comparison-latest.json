@@ -868,5 +868,11 @@
       }
     }
   },
-  "source_results": "evaluation/results/fixture-gemini/results.json"
+  "source": {
+    "results_file": "evaluation/results/fixture-gemini/results.json",
+    "provider": "gemini",
+    "model": "not recorded",
+    "repeat": 3,
+    "label": "LIVE GEMINI RUN: MEASURED"
+  }
 }

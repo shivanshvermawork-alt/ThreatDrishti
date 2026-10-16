@@ -1041,16 +1041,21 @@ says so. The comparison figure (`fig_comparison.png`), `table_comparison`, the `
 placeholders and the claims rows are generated from this block. Tests use a fake client for both arms
 (`backend/tests/test_compare.py`).
 
-**The latest comparison declares its source.** `evaluation/results/comparison-latest.json` is the comparison block of one results file plus a
-`source_results` key naming that file (for example `evaluation/results/fixture-gemini/results.json`, a live run). The rule (tested): the file minus
-`source_results` equals the `comparison` section of the results file it declares, whether that run is live or mock; a mock source stays stamped
-"pipeline test, not a measurement of LLM behaviour" with the unguarded arm "not measured", a live source is `measured`. A run writes the file
-only when it is stored under `evaluation/results/`, and a mock comparison never replaces a measured one (the runner says so; delete the file to
-force it). `GET /api/comparison` (the panel's "Why grounding matters" card) serves the file as is, so the card shows the live data with its
-provider and model; `python -m evaluation.report <results folder>` takes the comparison figure, table, placeholders and claims from it too
-(the figure is footed and stamped by the run the comparison came from; `--own-comparison` uses the run's own block instead), while scores,
-determinism and the adversarial results stay those of the reported run. The Gemini model name (the configured `GEMINI_MODEL`) is recorded as
-`run.model` and `comparison.model` in the results of every run from now on (`null` for the mock provider; older results predate the field).
+**The latest comparison declares its source.** `evaluation/results/comparison-latest.json` is built from ONE named results file and records it:
+the comparison block of that file plus a `source` block with `results_file` (for example `evaluation/results/fixture-gemini/results.json`),
+`provider` (`gemini` or `mock`), `model` (read from the results; `"not recorded"` for a run that predates the field, `"not applicable (mock
+provider)"` for mock), `repeat` (runs per target) and `label` (`PIPELINE TEST` for mock, `LIVE GEMINI RUN: MEASURED` for a live run).
+The rule (tested, `claims.read_latest`): the file minus `source` equals the `comparison` section of the results file it declares, and the
+`source` block agrees with that file, whether the run is live or mock; a file that disagrees is refused. A mock source stays stamped "pipeline
+test, not a measurement of LLM behaviour" with the unguarded arm "not measured"; a live source is `measured`. `python evaluationun_benchmark.py
+latest --from-results <results.json>` rebuilds the file from an existing results file without calling any model; a normal `--compare` run
+updates it itself, only when the run is stored under `evaluation/results/`, and a mock comparison never replaces a measured one (the runner says
+so; use the `latest` command to choose explicitly). `GET /api/comparison` (the panel's "Why grounding matters" card) serves the file as is, so the
+card shows the live data with its provider and model ("model not recorded" for the older run); `python -m evaluation.report <results folder>`
+takes the comparison figure, table, placeholders and claims from it too (the figure is footed and stamped by the run the comparison came from;
+`--own-comparison` uses the run's own block instead), while scores, determinism and the adversarial results stay those of the reported run. The
+Gemini model name (the configured `GEMINI_MODEL`) is recorded as `run.model` and `comparison.model` in the results of every run from now on
+(`null` for the mock provider).
 
 ### 13.3b Completeness is enforced in code, not by the model
 

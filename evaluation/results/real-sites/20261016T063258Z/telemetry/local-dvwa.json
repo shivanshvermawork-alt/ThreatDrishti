@@ -1,0 +1,23 @@
+{
+  "_fixture": {
+    "synthetic": false,
+    "label": "captured by the extension in the user's own browser, exported from the local database, 2026-10-16",
+    "source": "export"
+  },
+  "payload": {
+    "url": "http://dvwa.localhost:19001/login.php",
+    "status_code": 200,
+    "headers": {
+      "server": "Apache/2.4.25 (Debian)",
+      "content-type": "text/html;charset=utf-8"
+    },
+    "script_urls": [],
+    "dom_markers": [
+      "title=Login :: Damn Vulnerable Web Application (DVWA) v1.10 *Development*",
+      "footer=Damn Vulnerable Web Application (DVWA)"
+    ],
+    "cookie_names": [],
+    "remote_ip": null,
+    "captured_at": "2026-10-16T06:31:29.723000Z"
+  }
+}

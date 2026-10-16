@@ -1,0 +1,34 @@
+{
+  "_fixture": {
+    "synthetic": false,
+    "label": "captured by the extension in the user's own browser, exported from the local database, 2026-10-16",
+    "source": "export"
+  },
+  "payload": {
+    "url": "http://jenkins.localhost:19002/login",
+    "status_code": 200,
+    "headers": {
+      "server": "Jetty(12.1.5)",
+      "content-type": "text/html;charset=utf-8",
+      "x-hudson": "1.395",
+      "x-jenkins": "2.541.3"
+    },
+    "script_urls": [
+      "http://jenkins.localhost:19002/static/53eeb7f3/scripts/behavior.js",
+      "http://jenkins.localhost:19002/adjuncts/53eeb7f3/org/kohsuke/stapler/bind.js",
+      "http://jenkins.localhost:19002/static/53eeb7f3/scripts/hudson-behavior.js",
+      "http://jenkins.localhost:19002/static/53eeb7f3/scripts/sortable.js",
+      "http://jenkins.localhost:19002/static/53eeb7f3/jsbundles/vendors.js",
+      "http://jenkins.localhost:19002/static/53eeb7f3/jsbundles/sortable-drag-drop.js",
+      "http://jenkins.localhost:19002/static/53eeb7f3/jsbundles/app.js",
+      "http://jenkins.localhost:19002/static/53eeb7f3/jsbundles/pluginSetupWizard.js"
+    ],
+    "dom_markers": [
+      "title=Sign in - Jenkins",
+      "h3=Unlock Jenkins"
+    ],
+    "cookie_names": [],
+    "remote_ip": null,
+    "captured_at": "2026-10-16T06:31:52.052000Z"
+  }
+}

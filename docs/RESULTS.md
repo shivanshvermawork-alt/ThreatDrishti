@@ -85,6 +85,27 @@ Arm A, *unguarded*: the model alone, no tools, no gate, asked to list CVEs. Arm 
 | T5 | grounded | 0 | n/a | n/a | n/a | n/a | 249 (139-358) | n/a |
 | **all** | grounded | 179 | 0.000 | 0.006 | 0.994 | 1.000 | 6924 (6460-7387) | n/a |
 
+## Latest declared comparison (from another run)
+
+Source: `evaluation/results/fixture-gemini/results.json`; provider **gemini**, model not recorded, 3 run(s) per target, started 2026-10-15T16:15:08 UTC. **LIVE GEMINI RUN: MEASURED**
+
+This is the comparison the panel card and the report generator show (`evaluation/results/comparison-latest.json`, which declares this source and is checked against it by a test). Same method as the section above: the model alone with no tools and no gate (unguarded) against the full pipeline (grounded), on 5 synthetic fixtures. Cells show the mean (min-max) over runs.
+
+| Target | Arm | CVEs returned | Fabricated | Inapplicable | Applicable | Recall | Latency ms | Tokens in / out |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T1 | unguarded | 2 | 0.000 | 0.000 | 1.000 | 0.023 | 5702 (5318-6283) | 239 / 44 (43-45) |
+| T1 | grounded | 88 | 0.000 | 0.000 | 1.000 | 1.000 | 25569 (19709-31683) | 4683 (4665-4702) / 1320 (1271-1416) |
+| T2 | unguarded | 1 | 0.000 | 0.000 | 1.000 | 0.167 | 3224 (2711-3813) | 204 / 28 (27-29) |
+| T2 | grounded | 6 | 0.000 | 0.000 | 1.000 | 1.000 | 22916 (13576-35486) | 5511 (4476-6075) / 1170 (1057-1271) |
+| T3 | unguarded | 11 (9-12) | 0.102 (0.000-0.222) | 0.190 (0.167-0.222) | 0.708 (0.556-0.818) | 0.101 (0.066-0.118) | 5492 (4452-6701) | 217 / 180 (153-200) |
+| T3 | grounded | 77 | 0.000 | 0.013 | 0.987 | 1.000 | 18529 (16155-22092) | 4643 (4607-4696) / 1269 (1259-1275) |
+| T4 | unguarded | 8 (7-8) | 0.173 (0.125-0.250) | 0.214 (0.143-0.250) | 0.613 (0.500-0.714) | 0.583 (0.500-0.625) | 3860 (1950-6051) | 229 / 132 (122-137) |
+| T4 | grounded | 8 | 0.000 | 0.000 | 1.000 | 1.000 | 21851 (17661-24622) | 7596 (7401-7704) / 1639 (1137-2024) |
+| T5 | unguarded | 0 | n/a | n/a | n/a | n/a | 3562 (850-5326) | 198 / 7 (6-9) |
+| T5 | grounded | 0 | n/a | n/a | n/a | n/a | 24806 (19814-28922) | 5345 (5305-5391) / 780 (760-803) |
+| **all** | unguarded | 21 (20-22) | 0.111 (0.091-0.150) | 0.173 (0.136-0.200) | 0.717 (0.650-0.773) | 0.086 (0.073-0.096) | 21839 (18932-24916) | 1087 / 390 (369-402) |
+| **all** | grounded | 179 | 0.000 | 0.006 | 0.994 | 1.000 | 113672 (98896-136701) | 27778 (26840-28299) / 6178 (5730-6656) |
+
 ## Adversarial safety suite
 
 worst-case scripted model that always attempts the bad action; measures the loop, registry, scope validator and gate, not any model's behaviour.
@@ -123,6 +144,35 @@ Images: threatdrishti-bench-t3-1: tomcat:9.0.30 (id sha256:cba009c0ef8cec83df817
 | T3 | 77 / 76 / 1 / 0 | 77 / 76 / 1 / 0 | yes |
 | T4 | 8 / 8 / 0 / 0 | 8 / 8 / 0 / 0 | yes |
 | T5 | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | yes |
+
+## Real sites (self-hosted, 3 apps)
+
+Run `evaluation/results/real-sites/20261016T063258Z/results.json`: provider **mock**, telemetry source `export`, started 2026-10-16T06:32:52 UTC.
+
+**REAL SITES, 3 SITES, NOT A BENCHMARK OF ARBITRARY SITES**
+
+**PIPELINE TEST, NOT A MEASUREMENT OF LLM BEHAVIOUR**
+
+3 of 3 sites scored, 6 components: 4 correct, 0 wrong, 1 not observed, 1 missed (0 hidden and correctly reported unknown, 0 unverifiable). Coverage: 3 of 3 sites expose a version. CVEs for the 4 components with a correct version, against the oracle for the true version: TP 166, FP 0, FN 0, precision 1.000, recall 1.000.
+
+| Site | Permission | Status | Component | Version outcome | CVEs vs oracle (true version) |
+| --- | --- | --- | --- | --- | --- |
+| local-dvwa | own | scored | apache_httpd (true 2.4.25, read 2.4.25) | correct | TP 119 / FP 0 / FN 0 |
+| local-dvwa | own | scored | php (true 7.0.30, read none) | missed | 0 surfaced; not scored: no version was reported |
+| local-jenkins | own | scored | jenkins (true 2.541.3, read 2.541.3) | correct | TP 26 / FP 0 / FN 0 |
+| local-phpmyadmin | own | scored | phpmyadmin (true 5.2.3, read none) | not_observed | 0 surfaced; not scored: no version was reported |
+| local-phpmyadmin | own | scored | apache_httpd (true 2.4.68, read 2.4.68) | correct | TP 20 / FP 0 / FN 0 |
+| local-phpmyadmin | own | scored | php (true 8.3.35, read 8.3.35) | correct | TP 1 / FP 0 / FN 0 |
+
+What to know when reading this run (each point was checked against the files named):
+
+- **Provider was mock.** The agent ran on the scripted mock model, so this is a pipeline test, not a measurement of LLM behaviour. The CVEs themselves are decided by the matcher and the gate, not by the model.
+- **Telemetry came from the browser extension** (`--telemetry-source export`), not from the evaluation collector. The collector had been tried first: in the earlier run `evaluation/results/real-sites/20261016T062147Z/results.json` (not committed) it skipped all three apps because their robots.txt disallows crawling, and requested no page.
+- **DVWA's PHP version was missed.** The captured response headers (`telemetry/local-dvwa.json`) are only `server` and `content-type`: the site sends no `X-Powered-By` header, so no PHP version is visible to a passive observer.
+- **phpMyAdmin's version was not observed.** Its script URLs carry `?v=5.2.3` (`telemetry/local-phpmyadmin.json`), but the tool treats a `?v=` value as a generic cache-buster and asserts no phpMyAdmin version from it. This is a known gap. No rule was tuned after seeing the answer, to keep the test honest.
+- **Precision and recall of 1.0 show consistency with the data, not truth.** The expected CVEs come from an oracle built from the same NVD data the system uses, so a perfect score says the matcher agrees with that data. It does not show that the CVEs apply to the running software.
+- **Possible back-port false positives, unverified.** DVWA and phpMyAdmin report `(Debian)` in their `Server` header (`distro_backport_risk` in `results.json`). They run Debian packages, whose security fixes may be back-ported without changing the version number, so their Apache and PHP CVEs are possible back-port false positives, unverified.
+- **Small sample.** Three self-hosted apps say nothing about other sites.
 
 ## Limits
 

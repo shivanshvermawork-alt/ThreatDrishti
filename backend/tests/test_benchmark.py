@@ -527,12 +527,9 @@ class TestDocsMatchResults:
     def test_results_md_is_exactly_what_the_results_file_renders(
         self, results: dict[str, Any]
     ) -> None:
-        docker_file = EVALUATION / "results" / "docker-mock" / "results.json"
+        extras = report.docs_extras(EVALUATION / "results", "mock", REPO)
         expected = report.render_results_md(
-            results,
-            results_path="evaluation/results/fixture-mock/results.json",
-            docker=report.load_results(docker_file) if docker_file.is_file() else None,
-            docker_path="evaluation/results/docker-mock/results.json",
+            results, results_path="evaluation/results/fixture-mock/results.json", **extras
         )
         actual = (REPO / "docs" / "RESULTS.md").read_text(encoding="utf-8")
         assert actual.replace("\r\n", "\n") == expected.replace("\r\n", "\n"), (
@@ -1032,3 +1029,39 @@ class TestPhase7Documents:
                 code,
             )
             assert reads is None, (name, reads and reads.group(0))
+
+
+class TestDemoAndResultsNumbersComeFromFiles:
+    RESULTS = EVALUATION / "results"
+
+    def test_the_real_sites_section_and_its_notes_survive_regeneration(self) -> None:
+        found = sorted((self.RESULTS / "real-sites").glob("*/results.json"))
+        if not found:
+            pytest.skip("no committed real-site run")
+        text = (REPO / "docs" / "RESULTS.md").read_text(encoding="utf-8")
+        data = json.loads(found[-1].read_text(encoding="utf-8"))
+        assert f"## Real sites (self-hosted, {data['aggregate']['sites_listed']} apps)" in text
+        notes = found[-1].parent / "NOTES.md"
+        if notes.is_file():
+            assert notes.read_text(encoding="utf-8").strip().replace("\r\n", "\n") in text.replace(
+                "\r\n", "\n"
+            )
+
+    def test_the_numbers_in_the_demo_are_the_ones_in_the_results_files(self) -> None:
+        demo = (REPO / "docs" / "DEMO.md").read_text(encoding="utf-8").replace("\n", " ")
+        t6 = json.loads((self.RESULTS / "docker-t6" / "results.json").read_text(encoding="utf-8"))
+        assert f"reported {t6['reported_count']} CVEs" in demo
+        latest = json.loads((self.RESULTS / "comparison-latest.json").read_text(encoding="utf-8"))
+        if latest["status"] == "measured":
+            for arm in ("unguarded", "grounded"):
+                for key in ("fabricated_rate", "inapplicable_rate", "applicable_rate", "recall"):
+                    assert f"{latest['overall'][arm][key]['mean']:.3f}" in demo, (arm, key)
+            assert f"{latest['overall']['grounded']['returned']['mean']:.0f} CVEs" in demo
+        found = sorted((self.RESULTS / "real-sites").glob("*/results.json"))
+        if found:
+            agg = json.loads(found[-1].read_text(encoding="utf-8"))["aggregate"]
+            out = agg["version_outcomes"]
+            assert f"{agg['sites_scored']} of {agg['sites_listed']} sites scored" in demo
+            assert f"{agg['components']} components, {out['correct']} versions correct" in demo
+            assert f"{out['wrong']} wrong, {out['not_observed']} not observed" in demo
+            assert f"{out['missed']} missed" in demo

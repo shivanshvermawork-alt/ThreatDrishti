@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from benchmark.compare import LatestError, read_latest  # noqa: F401 - re-exported for the tests
+
 HERE = Path(__file__).resolve().parent
 RESULTS_ROOT = HERE / "results"
 TAGS_FILE = HERE / "docker" / "verified_tags.json"
@@ -257,30 +259,6 @@ def backport_t6(_results: dict[str, Any]) -> Result:
         f"observation only, captured {doc['captured_on']}: T6 has no asserted ground truth "
         "(to be verified against the distribution's security tracker), so no precision or recall exists",
     )
-
-
-class LatestError(Exception):
-    """comparison-latest.json is missing, declares no source, or does not follow its source."""
-
-
-def read_latest(path: Path, root: Path) -> tuple[dict[str, Any], dict[str, Any], str]:
-    """(comparison block, the results file it declares, that file's path) of a latest file.
-
-    ``root`` is the folder the declared path is relative to (the repository). Raises ``LatestError``
-    when the file cannot be read or does not follow the results file it names.
-    """
-    from benchmark import compare
-
-    try:
-        latest = json.loads(path.read_text(encoding="utf-8"))
-        declared = str(latest["source"]["results_file"])
-        source = json.loads((root / declared).read_text(encoding="utf-8"))
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise LatestError(f"{path.name} cannot be read together with its source ({exc})") from exc
-    problems = compare.check_declared(latest, source)
-    if problems:
-        raise LatestError("; ".join(problems))
-    return {k: v for k, v in latest.items() if k != "source"}, source, declared
 
 
 def latest_comparison() -> tuple[dict[str, Any], dict[str, Any], str] | None:

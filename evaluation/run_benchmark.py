@@ -280,20 +280,9 @@ def command_docs(args: argparse.Namespace) -> int:
         if args.results.is_relative_to(REPO_ROOT)
         else str(args.results)
     )
-    docker_file = (
-        args.results.parent.parent / f"docker-{results['run']['provider']}" / "results.json"
-    )
-    docker = report.load_results(docker_file) if docker_file.is_file() else None
-    docker_relative = (
-        docker_file.relative_to(REPO_ROOT).as_posix()
-        if docker_file.is_relative_to(REPO_ROOT)
-        else str(docker_file)
-    )
+    extras = report.docs_extras(args.results.parent.parent, results["run"]["provider"], REPO_ROOT)
     DOC_TARGETS["results-md"].write_text(
-        report.render_results_md(
-            results, results_path=relative, docker=docker, docker_path=docker_relative
-        ),
-        encoding="utf-8",
+        report.render_results_md(results, results_path=relative, **extras), encoding="utf-8"
     )
     block = report.render_spec_block(results)
     for key in ("spec", "readme"):

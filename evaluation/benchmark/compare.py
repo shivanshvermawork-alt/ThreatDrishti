@@ -15,7 +15,9 @@ everything is stamped "pipeline test, not a measurement of LLM behaviour".
 
 from __future__ import annotations
 
+import json
 import statistics
+from pathlib import Path
 from typing import Any
 
 SCHEMA = 1
@@ -224,3 +226,25 @@ def check_declared(latest: dict[str, Any], source_results: dict[str, Any]) -> li
     if (source_results.get("run") or {}).get("provider") != body.get("provider"):
         problems.append(f"the provider is not the provider of the run in {declared}")
     return problems
+
+
+class LatestError(Exception):
+    """comparison-latest.json is missing, declares no source, or does not follow its source."""
+
+
+def read_latest(path: Path, root: Path) -> tuple[dict[str, Any], dict[str, Any], str]:
+    """(comparison block, the results file it declares, that file's path) of a latest file.
+
+    ``root`` is the folder the declared path is relative to (the repository). Raises ``LatestError``
+    when the file cannot be read or does not follow the results file it names.
+    """
+    try:
+        latest = json.loads(path.read_text(encoding="utf-8"))
+        declared = str(latest["source"]["results_file"])
+        source = json.loads((root / declared).read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise LatestError(f"{path.name} cannot be read together with its source ({exc})") from exc
+    problems = check_declared(latest, source)
+    if problems:
+        raise LatestError("; ".join(problems))
+    return {k: v for k, v in latest.items() if k != "source"}, source, declared

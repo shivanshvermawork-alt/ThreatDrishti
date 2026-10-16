@@ -10,6 +10,11 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+
+from realsites import report as real_report
+
+from . import compare
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BEGIN = "<!-- BEGIN GENERATED: {name} (python evaluation\\run_benchmark.py docs) -->"
@@ -103,6 +108,8 @@ def render_results_md(
     results_path: str,
     docker: dict[str, Any] | None = None,
     docker_path: str | None = None,
+    live_comparison: dict[str, Any] | None = None,
+    real_sites: dict[str, Any] | None = None,
 ) -> str:
     run, inputs, agg = results["run"], results["inputs"], results["aggregate"]
     snap = inputs["nvd_snapshot"]
@@ -268,6 +275,7 @@ def render_results_md(
         "system, so a large number there would weaken the comparison.",
         "",
         *_comparison_section(results),
+        *_live_comparison_section(live_comparison, results_path),
         *_baseline_section(results),
         *_adversarial_section(results),
         "## What was not measured",
@@ -278,6 +286,7 @@ def render_results_md(
         ],
         "",
         *_docker_section(results, docker, docker_path),
+        *_real_sites_section(real_sites),
         "## Limits",
         "",
         "- The ground truth comes from the same NVD data the system uses. Agreement shows that the "
@@ -379,6 +388,120 @@ def _comparison_section(results: dict[str, Any]) -> list[str]:
         ]
     lines += [*_table(COMPARISON_HEADER, comparison_rows(comparison)), ""]
     return lines
+
+
+def _live_comparison_section(live: dict[str, Any] | None, own_path: str) -> list[str]:
+    """The comparison ``comparison-latest.json`` declares, when it comes from another run than this one."""
+    if live is None or live["meta"]["results_file"] == own_path:
+        return []
+    meta, block = live["meta"], live["block"]
+    unguarded = block["arms"]["unguarded"]
+    lines = [
+        "## Latest declared comparison (from another run)",
+        "",
+        f"Source: `{meta['results_file']}`; provider **{meta['provider']}**, model {meta['model']}, "
+        f"{meta['repeat']} run(s) per target, started {block['started_at'][:19]} UTC. "
+        f"**{meta['label']}**",
+        "",
+        "This is the comparison the panel card and the report generator show "
+        "(`evaluation/results/comparison-latest.json`, which declares this source and is checked "
+        "against it by a test). Same method as the section above: the model alone with no tools and no "
+        f"gate (unguarded) against the full pipeline (grounded), on {block['fixtures']}. Cells show the "
+        "mean (min-max) over runs.",
+        "",
+    ]
+    if block.get("stamp"):
+        lines += [f"**{block['stamp'].upper()}**", ""]
+    if unguarded["status"] != "measured":
+        lines += ["**Unguarded arm: not measured.**", ""]
+    lines += [*_table(COMPARISON_HEADER, comparison_rows(block)), ""]
+    return lines
+
+
+def _real_sites_section(real: dict[str, Any] | None) -> list[str]:
+    """The newest real-site run, with the curated notes that sit next to it (survives regeneration)."""
+    if real is None:
+        return [
+            "## Real sites",
+            "",
+            "Not measured: no committed real-site run. See `evaluation/real_sites.example.yaml`.",
+            "",
+        ]
+    results, path = real["results"], real["path"]
+    agg, run = results["aggregate"], results["run"]
+    out = agg["version_outcomes"]
+    loopback = all(
+        (urlsplit(s["url"]).hostname or "").endswith("localhost")
+        or (urlsplit(s["url"]).hostname or "") in ("127.0.0.1", "::1")
+        for s in results["sites"]
+    )
+    kind = "self-hosted, " if loopback else ""
+    micro, cov = agg["micro"], agg["coverage_sites_exposing_a_version"]
+    lines = [
+        f"## Real sites ({kind}{agg['sites_listed']} apps)",
+        "",
+        f"Run `{path}`: provider **{run['provider']}**, telemetry source `{run['telemetry_source']}`, "
+        f"started {run['started_at'][:19]} UTC.",
+        "",
+        f"**{results['label'].upper()}**",
+        "",
+        f"**{results['stamp'].upper()}**",
+        "",
+        f"{agg['sites_scored']} of {agg['sites_listed']} sites scored, {agg['components']} components: "
+        f"{out['correct']} correct, {out['wrong']} wrong, {out['not_observed']} not observed, "
+        f"{out['missed']} missed ({out['unknown_correct']} hidden and correctly reported unknown, "
+        f"{out['unverifiable']} unverifiable). Coverage: "
+        + (f"{cov['sites']} of {cov['of']} sites expose a version" if cov else "not measured")
+        + f". CVEs for the {micro['components_with_correct_version']} components with a correct version, "
+        f"against the oracle for the true version: TP {micro['tp']}, FP {micro['fp']}, FN {micro['fn']}, "
+        f"precision {fmt_ratio(micro['precision'])}, recall {fmt_ratio(micro['recall'])}.",
+        "",
+        _row(real_report.HEADER),
+        _row(["---"] * len(real_report.HEADER)),
+        *(_row(row) for row in real_report.site_rows(results)),
+        "",
+    ]
+    if real.get("notes"):
+        lines += [real["notes"].strip(), ""]
+    return lines
+
+
+def docs_extras(results_root: Path, provider: str, repo_root: Path) -> dict[str, Any]:
+    """The optional inputs of ``render_results_md`` found next to the fixture results.
+
+    Shared by ``run_benchmark.py docs`` and the test that keeps RESULTS.md in sync.
+    """
+
+    def rel(path: Path) -> str:
+        return path.resolve().relative_to(repo_root.resolve()).as_posix()
+
+    extras: dict[str, Any] = {
+        "docker": None,
+        "docker_path": None,
+        "live_comparison": None,
+        "real_sites": None,
+    }
+    docker_file = results_root / f"docker-{provider}" / "results.json"
+    extras["docker_path"] = rel(docker_file)
+    if docker_file.is_file():
+        extras["docker"] = load_results(docker_file)
+    latest = results_root / "comparison-latest.json"
+    if latest.is_file():
+        try:
+            block, _source, declared = compare.read_latest(latest, repo_root)
+            meta = json.loads(latest.read_text(encoding="utf-8"))["source"]
+            extras["live_comparison"] = {"block": block, "meta": {**meta, "results_file": declared}}
+        except compare.LatestError:
+            pass
+    found = sorted((results_root / "real-sites").glob("*/results.json"))
+    if found:
+        notes_file = found[-1].parent / "NOTES.md"
+        extras["real_sites"] = {
+            "results": load_results(found[-1]),
+            "path": rel(found[-1]),
+            "notes": notes_file.read_text(encoding="utf-8") if notes_file.is_file() else None,
+        }
+    return extras
 
 
 def _cve_ids(entry: dict[str, Any]) -> set[str]:

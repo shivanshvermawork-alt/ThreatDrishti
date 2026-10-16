@@ -59,7 +59,7 @@ logged. Only approved findings are exportable.
 | **Z1 Target** | The inspected website, its servers, headers, scripts, DOM | **Hostile.** Assume it contains prompt-injection text and tries to confuse tooling. | All of its data is untrusted input. It is sanitized, fenced in `<untrusted_target_telemetry>` tags before reaching an LLM, and never executed or rendered as HTML. |
 | **Z2 Browser / extension** | Content capture, service worker, side-panel UI | **Low-to-medium.** Runs next to Z1 in the user's browser. | The backend re-validates everything the extension sends (schema, scope, sequence). The UI renders server text with `textContent`, never `innerHTML`. |
 | **Z3 Backend core** | FastAPI app, auth, scope validator, tool registry, CVE matcher, confidence calculator, SQLite audit log | **Trusted.** The only zone that enforces policy. | Authenticates sessions, enforces scope, owns the verdict rule, writes the append-only audit log. |
-| **Z4 Model** | Google Gemini (or the offline mock) | **Untrusted for decisions.** Advisory only. | Receives sanitized data only. Its output is parsed as a *proposal*: it can pick whitelisted tools and write explanations; it cannot add a CVE, set a confidence, or approve a finding. |
+| **Z4 Model** | Google Gemini or xAI Grok (or the offline mock) | **Untrusted for decisions.** Advisory only. | Receives sanitized data only. Its output is parsed as a *proposal*: it can pick whitelisted tools and write explanations; it cannot add a CVE, set a confidence, or approve a finding. |
 | **Z5 Intelligence sources** | Local NVD 2.0 database; crt.sh; Shodan/Censys | **Local NVD: trusted. Third-party: semi-trusted data.** | NVD is the only CVE authority. Third-party responses are schema-validated and treated as evidence, never as instructions. |
 
 Information flows one way through the zones: Z1 -> Z2 -> Z3 <-> {Z4, Z5}; Z3 -> Z2 for review cards.
@@ -638,10 +638,15 @@ All outbound HTTP goes through one wrapper, `backend/app/clients/egress.py`:
   response size cap on every call, query strings never logged.
 - Only modules under `backend/app/clients/` may import an HTTP library, and only `egress.py` may
   construct a client (tests enforce both).
-- The one other outbound path is the LLM provider: `GeminiProvider` uses the vendor SDK
-  (`google-genai`), whose transport is its own, so Gemini's host is not in the allowlist. The SDK
-  may be imported in `agent/llm/gemini.py` only (a test pins that), it is never called by the
-  tests, and it receives only sanitised, fenced telemetry and tool results (section 9.2).
+- The one other outbound path is the LLM provider, and data leaves the machine only through a
+  provider module. `GeminiProvider` uses the vendor SDK (`google-genai`) and `XaiProvider` uses the
+  `openai` SDK pointed at xAI's OpenAI-compatible API (`https://api.x.ai/v1`, fixed in code); each
+  SDK has a transport of its own, so those hosts are not in the allowlist. Each SDK may be imported
+  in exactly one module (`agent/llm/gemini.py`, `agent/llm/xai.py`; `LLM_SDK_MODULES` in
+  `tests/test_safety_contracts.py` pins that and flags any other import, and the HTTP-library rule
+  also covers the `httpx2` / `httpcore` packages the `openai` SDK uses, so none is imported
+  directly), the SDKs are never called by the tests, and they receive only sanitised, fenced
+  telemetry and tool results (section 9.2).
 - The test suite blocks all non-loopback sockets and DNS by default (autouse fixture), so a test
   that tries to reach the network fails loudly; mocks and fixtures are used instead.
 
@@ -711,6 +716,7 @@ whitelist and scope validator do.
 |--------|------|
 | `agent/llm/base.py` | Provider interface; `AgentStep` (thought, up to 10 tool proposals, `done`, explanations). Unknown keys in a reply are ignored. Malformed output: one retry with the reason, then the run fails safely (`llm_failed`), never crashes. |
 | `agent/llm/mock.py` | Deterministic offline provider, scripted per fixture target (`PLANS`). Default (`LLM_PROVIDER=mock`). |
+| `agent/llm/xai.py` | xAI (Grok) via the `openai` SDK (`AsyncOpenAI`, base URL `https://api.x.ai/v1`, Chat Completions with `response_format: json_object`); `XAI_MODEL`, `XAI_TIMEOUT_SECONDS`, `XAI_MAX_RETRIES`, `XAI_MIN_INTERVAL`; same retry, pacing and key rules as Gemini (below); selected with `LLM_PROVIDER=xai` + `XAI_API_KEY`; tested with a fake client only. |
 | `agent/llm/gemini.py` | Gemini via `google-genai`; `GEMINI_MODEL`; JSON output; timeouts; backoff for 429/5xx; token usage logged and audited; tested with a fake client only. |
 | `agent/sanitizer.py` | Sanitise, flag and neutralise untrusted text; fence it. |
 | `agent/state.py` | Facts derived by code: observed products, hypotheses, indicators. |
@@ -1078,6 +1084,33 @@ complete the CVE list is; the set comes from the matcher alone.**
 - Tests: `backend/tests/test_completeness.py` (a fake model that asks for `max_results` 1, 10 or 100 with an offset; 250 matches
   for one product; paging through small pages; the model's view; a failing page; the safety valve) and one in
   `extension/tests/panel.test.ts`. The mock provider's results are unchanged (it no longer sends `max_results`).
+
+### 13.3c xAI (Grok) provider
+
+`LLM_PROVIDER=xai` selects `XaiProvider` (`backend/app/agent/llm/xai.py`) next to Gemini; the loop, the tools, the gate and every limit are
+unchanged, so only the proposals of the model differ, never which CVEs are surfaced. Decisions (from xAI's documentation on 2026-10-16):
+
+- **API.** The official `openai` SDK (`AsyncOpenAI`) with `base_url="https://api.x.ai/v1"`, set in code (the SDK's `OPENAI_BASE_URL` is not read) and
+  its own retries off (`max_retries=0`). xAI documents Chat Completions as a supported *legacy* endpoint and recommends its newer Responses API for
+  new features; the provider uses Chat Completions because it is the documented OpenAI-SDK path and the one `json_object` is documented for. Moving
+  to the Responses API would be a change inside `xai.py` only. JSON is requested with `response_format = {"type": "json_object"}` (xAI's
+  structured outputs also offer `json_schema`; it is not used for the same reason as for Gemini: the free-form tool `arguments` object). The reply
+  is validated by `parse_step` in the loop; malformed output gets the same single repair retry.
+- **Models.** `XAI_MODEL` (default `grok-4.7`, the model xAI's docs use in their examples; current ids are listed at https://docs.x.ai/docs/models).
+  `max_completion_tokens` is 8192 so a reasoning model has room for hidden thinking as well as the JSON step. Which model is best for this task is
+  not measured: no xAI run exists in the results.
+- **Behaviour mirrors Gemini.** Per-call timeout (`XAI_TIMEOUT_SECONDS`, default 120 s, SDK timeout plus an outer `asyncio.wait_for`); transient
+  errors (408, 429, 500, 502, 503, 504, timeouts, connection errors) are retried up to `XAI_MAX_RETRIES` (default 6) with exponential backoff
+  and jitter (at most about 60 s per wait), waiting at least `Retry-After` (seconds or a date) or `retry-after-ms` when the response has one
+  (xAI's docs do not describe its rate-limit headers; the standard header is honoured when present); 400/401/403/404 are never retried; a minimum
+  interval between calls (`XAI_MIN_INTERVAL`, default 1 s, shared by all `XaiProvider`s in the process and separate from Gemini's); token usage is
+  logged and returned.
+- **The key.** `XAI_API_KEY` is a `SecretStr`; `LLM_PROVIDER=xai` without it fails at start-up like Gemini does. The key is never logged and never in an
+  error: errors carry only the exception class and HTTP status, never the SDK's message text (which can echo a key).
+- **Tests** (`backend/tests/test_xai.py`, fake client only): success, request shape, malformed JSON, 429 with and without `Retry-After`, the backoff cap,
+  auth/bad-request errors not retried, timeouts, pacing, the key never in logs or errors, the client's base URL, and the SDK import pinned to `xai.py`.
+- `scripts\smoke_xai.ps1` is the one script that makes live xAI calls (not run by the tests, and not run when it was written). `app.agent.run`,
+  `run_benchmark.py` and `run_real_sites.py` accept `--provider xai` (live runs still need `--allow-live-llm`); results record the model name.
 
 ### 13.3a Gemini retry, pacing and a resumable benchmark
 

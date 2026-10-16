@@ -44,7 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
         "command", nargs="?", choices=["run", "docs", "check-tags", "latest"], default="run"
     )
     parser.add_argument("--source", choices=["fixture", "docker"], default="fixture")
-    parser.add_argument("--provider", choices=["mock", "gemini"], default="mock")
+    parser.add_argument("--provider", choices=["mock", "gemini", "xai"], default="mock")
     parser.add_argument(
         "--allow-live-llm",
         action="store_true",

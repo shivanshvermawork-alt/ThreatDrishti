@@ -35,13 +35,19 @@ class Settings(BaseSettings):
     )
 
     # LLM (used from Phase 3)
-    llm_provider: Literal["mock", "gemini"] = "mock"
+    llm_provider: Literal["mock", "gemini", "xai"] = "mock"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.5-flash"
     gemini_timeout_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
     gemini_max_retries: int = Field(default=6, ge=0, le=10)
     # Minimum seconds between live Gemini calls (free-tier per-minute limits); GEMINI_MIN_INTERVAL.
     gemini_min_interval: float = Field(default=4.0, ge=0.0, le=120.0)
+    # xAI (Grok) through its OpenAI-compatible API; see app/agent/llm/xai.py.
+    xai_api_key: SecretStr = SecretStr("")
+    xai_model: str = "grok-4.7"
+    xai_timeout_seconds: float = Field(default=120.0, ge=5.0, le=600.0)
+    xai_max_retries: int = Field(default=6, ge=0, le=10)
+    xai_min_interval: float = Field(default=1.0, ge=0.0, le=120.0)
 
     # Agent (Phase 4). When enabled, in-scope telemetry arriving on the WebSocket starts one agent
     # run per session at a time. Off in tests unless a test turns it on.
@@ -125,6 +131,8 @@ class Settings(BaseSettings):
             raise ValueError(
                 "LLM_PROVIDER=gemini requires GEMINI_API_KEY (or use LLM_PROVIDER=mock)"
             )
+        if self.llm_provider == "xai" and not self.xai_api_key.get_secret_value():
+            raise ValueError("LLM_PROVIDER=xai requires XAI_API_KEY (or use LLM_PROVIDER=mock)")
         return self
 
     def is_origin_allowed(self, origin: str) -> bool:

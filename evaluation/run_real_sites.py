@@ -34,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", type=Path, default=sites_config.DEFAULT_CONFIG)
     parser.add_argument("--telemetry-source", choices=["collector", "export"], default="collector")
     parser.add_argument("--export-dir", type=Path, default=evaluate.EXPORT_DIR)
-    parser.add_argument("--provider", choices=["mock", "gemini"], default="mock")
+    parser.add_argument("--provider", choices=["mock", "gemini", "xai"], default="mock")
     parser.add_argument("--allow-live-llm", action="store_true")
     parser.add_argument("--min-interval", type=float, default=None, metavar="SECONDS")
     parser.add_argument(

@@ -21,7 +21,7 @@ switch, and advisory export are working. Each phase has its own section below.
 | 1 | Working skeleton - done |
 | 2 | NVD sync + CVE matcher + `nvd_cve_search` - done |
 | 3 | Recon tools (fingerprint, crt.sh, exposure), egress guard, fixtures - done |
-| 4 | ReAct agent with the LLM (mock or Gemini), gate, review cards - done |
+| 4 | ReAct agent with the LLM (mock, Gemini or xAI Grok), gate, review cards - done |
 | 5 | Full extension (passive capture, scope, kill switch, review UI), REST authentication, advisory export - done |
 | 6 | Benchmark harness: Docker targets, independent ground truth, precision/recall, hallucination baseline, adversarial suite - done (Docker part run once with the mock model) |
 | 7 | Report assets, claims table, demo script, verify-all script - done |
@@ -42,7 +42,7 @@ flowchart LR
         DB[("SQLite: NVD mirror,<br/>findings, append-only audit log")]
         A --> L --> G --> DB
     end
-    M["LLM (mock or Gemini)<br/>advisory only"]
+    M["LLM (mock, Gemini or xAI)<br/>advisory only"]
     X["NVD snapshot - crt.sh -<br/>Shodan/Censys (fixed hosts)"]
     P <-- "WebSocket + REST (bearer token)" --> A
     L <-- "sanitised, fenced data" --> M
@@ -295,8 +295,11 @@ cd backend
 ```
 
 ```powershell
-# One REAL Gemini run on a fixture (needs GEMINI_API_KEY in .env; the only script that calls Gemini)
+# One REAL Gemini run on a fixture (needs GEMINI_API_KEY in .env; one of the two scripts that call an LLM)
 powershell -ExecutionPolicy Bypass -File .\scripts\smoke_gemini.ps1 -Target T1
+
+# The same with xAI (Grok): LLM_PROVIDER=xai needs XAI_API_KEY in .env (OpenAI-compatible API, https://api.x.ai/v1)
+powershell -ExecutionPolicy Bypass -File .\scripts\smoke_xai.ps1 -Target T1
 ```
 
 The CLI writes `pending` findings into the database under project `bench-<target>`. To try the
@@ -376,6 +379,10 @@ list the sites with their true components and `owner_permission`, then `python e
 The CVE list is never up to the model: `nvd_cve_search` always returns every match for an observed product and version
 (the loop pages through it; `max_results` is internal), the model only sees a sample and the total, and a run whose findings
 do not equal the matcher's total is marked INCOMPLETE in the audit log and the panel (SPEC 13.3b).
+
+Data leaves the machine only through a provider module (`agent/llm/gemini.py` or `agent/llm/xai.py`, each the only importer of its SDK),
+and only as sanitised, fenced telemetry and tool results. xAI (Grok) is selected with `LLM_PROVIDER=xai` and `XAI_API_KEY` (see SPEC 13.3c);
+it retries and paces like Gemini, and no xAI run has been measured.
 
 A live run (`--provider gemini --allow-live-llm`) retries Gemini 429/500/503/timeouts up to 6 times with backoff and
 jitter (honouring the server's retry delay), keeps `GEMINI_MIN_INTERVAL` (default 4 s, or `--min-interval`) between

@@ -5,7 +5,8 @@
 
 Prints each round (thought, tool calls, confidence), the final findings and what the gate dropped.
 The mock provider needs no key and no network (fixture mode never touches the network either).
-``--provider gemini`` makes REAL calls to the Gemini API and needs GEMINI_API_KEY.
+``--provider gemini`` makes REAL calls to the Gemini API and needs GEMINI_API_KEY;
+``--provider xai`` makes REAL calls to the xAI (Grok) API and needs XAI_API_KEY.
 Findings are written to the database (project ``bench-<target>``) as ``pending`` review cards.
 """
 
@@ -35,7 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--target", required=True, help="fixture target, e.g. T1 (see app.recon list)"
     )
-    parser.add_argument("--provider", choices=["mock", "gemini"], default=None)
+    parser.add_argument("--provider", choices=["mock", "gemini", "xai"], default=None)
     parser.add_argument("--db", metavar="URL", help="database URL (default: DATABASE_URL)")
     parser.add_argument("--fixtures-dir", type=Path, default=DEFAULT_FIXTURES_DIR)
     parser.add_argument("--verbose", action="store_true", help="print streamed messages")
@@ -104,9 +105,10 @@ async def run(args: argparse.Namespace) -> int:
     except (ValueError, LLMError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    if provider.name == "gemini":
+    if provider.name in ("gemini", "xai"):
+        vendor = {"gemini": "Gemini", "xai": "xAI"}[provider.name]
         print(
-            "note: using the REAL Gemini API (sanitised telemetry leaves this machine).",
+            f"note: using the REAL {vendor} API (sanitised telemetry leaves this machine).",
             file=sys.stderr,
         )
 

@@ -7,11 +7,16 @@ from typing import Any
 from app.agent.llm.base import LLMProvider
 from app.agent.llm.gemini import GeminiProvider
 from app.agent.llm.mock import MockProvider
+from app.agent.llm.xai import XaiProvider
 from app.config import Settings
 
 
 def make_provider(
-    settings: Settings, *, name: str | None = None, gemini_client: Any | None = None
+    settings: Settings,
+    *,
+    name: str | None = None,
+    gemini_client: Any | None = None,
+    xai_client: Any | None = None,
 ) -> LLMProvider:
     chosen = name or settings.llm_provider
     if chosen == "mock":
@@ -25,4 +30,13 @@ def make_provider(
             min_interval=settings.gemini_min_interval,
             client=gemini_client,
         )
-    raise ValueError(f"unknown LLM provider {chosen!r}; expected 'mock' or 'gemini'")
+    if chosen == "xai":
+        return XaiProvider(
+            settings.xai_api_key.get_secret_value(),
+            settings.xai_model,
+            timeout_s=settings.xai_timeout_seconds,
+            max_retries=settings.xai_max_retries,
+            min_interval=settings.xai_min_interval,
+            client=xai_client,
+        )
+    raise ValueError(f"unknown LLM provider {chosen!r}; expected 'mock', 'gemini' or 'xai'")

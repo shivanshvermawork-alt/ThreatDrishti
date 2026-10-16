@@ -233,9 +233,10 @@ def settings_for(config: RunConfig) -> Settings:
 
 def model_for(config: RunConfig) -> str | None:
     """The model name a run uses (the configured Gemini model), recorded in the results metadata."""
-    if config.provider != "gemini":
+    if config.provider not in ("gemini", "xai"):
         return None
-    return str(settings_for(config).gemini_model)
+    settings = settings_for(config)
+    return str(settings.gemini_model if config.provider == "gemini" else settings.xai_model)
 
 
 async def run_one(

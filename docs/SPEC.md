@@ -59,7 +59,7 @@ logged. Only approved findings are exportable.
 | **Z1 Target** | The inspected website, its servers, headers, scripts, DOM | **Hostile.** Assume it contains prompt-injection text and tries to confuse tooling. | All of its data is untrusted input. It is sanitized, fenced in `<untrusted_target_telemetry>` tags before reaching an LLM, and never executed or rendered as HTML. |
 | **Z2 Browser / extension** | Content capture, service worker, side-panel UI | **Low-to-medium.** Runs next to Z1 in the user's browser. | The backend re-validates everything the extension sends (schema, scope, sequence). The UI renders server text with `textContent`, never `innerHTML`. |
 | **Z3 Backend core** | FastAPI app, auth, scope validator, tool registry, CVE matcher, confidence calculator, SQLite audit log | **Trusted.** The only zone that enforces policy. | Authenticates sessions, enforces scope, owns the verdict rule, writes the append-only audit log. |
-| **Z4 Model** | Google Gemini or xAI Grok (or the offline mock) | **Untrusted for decisions.** Advisory only. | Receives sanitized data only. Its output is parsed as a *proposal*: it can pick whitelisted tools and write explanations; it cannot add a CVE, set a confidence, or approve a finding. |
+| **Z4 Model** | Google Gemini, xAI Grok or Groq (or the offline mock) | **Untrusted for decisions.** Advisory only. | Receives sanitized data only. Its output is parsed as a *proposal*: it can pick whitelisted tools and write explanations; it cannot add a CVE, set a confidence, or approve a finding. |
 | **Z5 Intelligence sources** | Local NVD 2.0 database; crt.sh; Shodan/Censys | **Local NVD: trusted. Third-party: semi-trusted data.** | NVD is the only CVE authority. Third-party responses are schema-validated and treated as evidence, never as instructions. |
 
 Information flows one way through the zones: Z1 -> Z2 -> Z3 <-> {Z4, Z5}; Z3 -> Z2 for review cards.
@@ -639,10 +639,12 @@ All outbound HTTP goes through one wrapper, `backend/app/clients/egress.py`:
 - Only modules under `backend/app/clients/` may import an HTTP library, and only `egress.py` may
   construct a client (tests enforce both).
 - The one other outbound path is the LLM provider, and data leaves the machine only through a
-  provider module. `GeminiProvider` uses the vendor SDK (`google-genai`) and `XaiProvider` uses the
-  `openai` SDK pointed at xAI's OpenAI-compatible API (`https://api.x.ai/v1`, fixed in code); each
-  SDK has a transport of its own, so those hosts are not in the allowlist. Each SDK may be imported
-  in exactly one module (`agent/llm/gemini.py`, `agent/llm/xai.py`; `LLM_SDK_MODULES` in
+  provider module. `GeminiProvider` uses the vendor SDK (`google-genai`); `XaiProvider` and
+  `GroqProvider` are thin subclasses of one `OpenAICompatibleProvider` that uses the `openai` SDK
+  pointed at the vendor's OpenAI-compatible API (`https://api.x.ai/v1`, `https://api.groq.com/openai/v1`,
+  each fixed in code, never read from the environment); each SDK has a transport of its own, so those
+  hosts are not in the allowlist. Each SDK may be imported in exactly one module
+  (`agent/llm/gemini.py`, `agent/llm/openai_compat.py`; `LLM_SDK_MODULES` in
   `tests/test_safety_contracts.py` pins that and flags any other import, and the HTTP-library rule
   also covers the `httpx2` / `httpcore` packages the `openai` SDK uses, so none is imported
   directly), the SDKs are never called by the tests, and they receive only sanitised, fenced
@@ -716,7 +718,9 @@ whitelist and scope validator do.
 |--------|------|
 | `agent/llm/base.py` | Provider interface; `AgentStep` (thought, up to 10 tool proposals, `done`, explanations). Unknown keys in a reply are ignored. Malformed output: one retry with the reason, then the run fails safely (`llm_failed`), never crashes. |
 | `agent/llm/mock.py` | Deterministic offline provider, scripted per fixture target (`PLANS`). Default (`LLM_PROVIDER=mock`). |
-| `agent/llm/xai.py` | xAI (Grok) via the `openai` SDK (`AsyncOpenAI`, base URL `https://api.x.ai/v1`, Chat Completions with `response_format: json_object`); `XAI_MODEL`, `XAI_TIMEOUT_SECONDS`, `XAI_MAX_RETRIES`, `XAI_MIN_INTERVAL`; same retry, pacing and key rules as Gemini (below); selected with `LLM_PROVIDER=xai` + `XAI_API_KEY`; tested with a fake client only. |
+| `agent/llm/openai_compat.py` | `OpenAICompatibleProvider`: the one module that imports the `openai` SDK (`AsyncOpenAI`, Chat Completions with `response_format: json_object`, SDK retries off); per-call timeout, retry with backoff and jitter honouring `Retry-After`, pacing, token usage, key never logged; subclassed by xai.py and groq.py; tested with a fake client only. |
+| `agent/llm/xai.py` | `XaiProvider`: names xAI (Grok): base URL `https://api.x.ai/v1`, `XAI_API_KEY`, `XAI_MODEL`, `XAI_TIMEOUT_SECONDS`, `XAI_MAX_RETRIES`, `XAI_MIN_INTERVAL`; selected with `LLM_PROVIDER=xai`. |
+| `agent/llm/groq.py` | `GroqProvider`: names Groq: base URL `https://api.groq.com/openai/v1`, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_TIMEOUT_SECONDS`, `GROQ_MAX_RETRIES`, `GROQ_MIN_INTERVAL`; selected with `LLM_PROVIDER=groq`. |
 | `agent/llm/gemini.py` | Gemini via `google-genai`; `GEMINI_MODEL`; JSON output; timeouts; backoff for 429/5xx; token usage logged and audited; tested with a fake client only. |
 | `agent/sanitizer.py` | Sanitise, flag and neutralise untrusted text; fence it. |
 | `agent/state.py` | Facts derived by code: observed products, hypotheses, indicators. |
@@ -1088,7 +1092,7 @@ complete the CVE list is; the set comes from the matcher alone.**
 ### 13.3c xAI (Grok) provider
 
 `LLM_PROVIDER=xai` selects `XaiProvider` (`backend/app/agent/llm/xai.py`) next to Gemini; the loop, the tools, the gate and every limit are
-unchanged, so only the proposals of the model differ, never which CVEs are surfaced. Decisions (from xAI's documentation on 2026-10-16):
+unchanged, so only the proposals of the model differ, never which CVEs are surfaced. Decisions (from xAI's documentation on 2026-10-16; since 13.3d the code lives in the shared `openai_compat.py`, with `xai.py` a thin subclass):
 
 - **API.** The official `openai` SDK (`AsyncOpenAI`) with `base_url="https://api.x.ai/v1"`, set in code (the SDK's `OPENAI_BASE_URL` is not read) and
   its own retries off (`max_retries=0`). xAI documents Chat Completions as a supported *legacy* endpoint and recommends its newer Responses API for
@@ -1111,6 +1115,35 @@ unchanged, so only the proposals of the model differ, never which CVEs are surfa
   auth/bad-request errors not retried, timeouts, pacing, the key never in logs or errors, the client's base URL, and the SDK import pinned to `xai.py`.
 - `scripts\smoke_xai.ps1` is the one script that makes live xAI calls (not run by the tests, and not run when it was written). `app.agent.run`,
   `run_benchmark.py` and `run_real_sites.py` accept `--provider xai` (live runs still need `--allow-live-llm`); results record the model name.
+
+### 13.3d Groq provider
+
+`LLM_PROVIDER=groq` selects `GroqProvider` (`backend/app/agent/llm/groq.py`). xAI and Groq now share ONE implementation,
+`agent/llm/openai_compat.py` (`OpenAICompatibleProvider`); `xai.py` and `groq.py` only name the vendor (fixed base URL, key setting, own process-wide
+pacer), so the two cannot drift apart. The loop, tools, gate and limits are unchanged. Decisions (from Groq's documentation on 2026-10-19):
+
+- **API.** Base URL `https://api.groq.com/openai/v1`, a class attribute fixed in code and passed to the SDK explicitly: no constructor argument and no
+  environment variable (`OPENAI_BASE_URL`, `GROQ_BASE_URL`, ...) can redirect the calls (tested). Chat Completions with `response_format: json_object`:
+  Groq lists JSON object mode as supported by all models and requires the prompt to ask for JSON, which the agent prompt does. Strict `json_schema`
+  outputs exist only for a few models (gpt-oss-20b/120b and some preview models at the time of writing) and are not used (the free-form tool `arguments`
+  object); the model is never given native tools or streaming, it proposes tool calls in its JSON reply, so a model's tool-use support does not matter.
+  Groq answers 400 to `logprobs`, `logit_bias`, `top_logprobs` and `messages[].name`; none is ever sent. `temperature=0` is accepted (Groq turns it into
+  a tiny positive value).
+- **Models.** `GROQ_MODEL`, default `llama-3.3-70b-versatile` (a production model with a 131k context; the other production ids listed were
+  `llama-3.1-8b-instant`, `openai/gpt-oss-120b` and `openai/gpt-oss-20b`; ids: https://console.groq.com/docs/models). Which model is best for this
+  task is not measured: no Groq run exists in the results.
+- **Rate limits.** Groq limits tokens per minute and requests per day per organisation, and sends `retry-after` (seconds) on a 429, so the provider's
+  existing rule applies: wait at least `Retry-After` (or `retry-after-ms`), up to 300 s. Groq's documentation does not say whether the error message
+  names a wait, but its 429 messages are known to contain "Please try again in 7.66s" (formats `850ms`, `12.5s`, `1m30.5s`); when there is no header the
+  provider uses that number as a hint (best effort; only the number is read, the text is never logged or put in an error). Default
+  `GROQ_MIN_INTERVAL` is 2 s (free-tier token budgets are small), `GROQ_TIMEOUT_SECONDS` 60 s, `GROQ_MAX_RETRIES` 6.
+- **Same guarantees as xAI.** Retries on 408/429/500/502/503/504, timeouts and connection errors with exponential backoff and jitter (about 60 s at
+  most per wait); 400/401/403/404 and unknown errors are never retried; token usage returned; the key never logged or in an error (errors carry the class
+  name and status only); `LLM_PROVIDER=groq` without `GROQ_API_KEY` fails at start-up.
+- **Safety contract.** `LLM_SDK_MODULES` pins the `openai` SDK to `openai_compat.py`; `xai.py` and `groq.py` are tested to import no SDK and no HTTP
+  library. Tests: `backend/tests/test_groq.py` and `test_xai.py`, fake client only.
+- `scripts\smoke_groq.ps1` is the one script that makes live Groq calls (not run when written). `--provider groq` works in `app.agent.run`,
+  `run_benchmark.py` and `run_real_sites.py` (live runs still need `--allow-live-llm`); results record the model name.
 
 ### 13.3a Gemini retry, pacing and a resumable benchmark
 

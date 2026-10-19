@@ -93,7 +93,8 @@ APPROVED_HTTP_CLIENT_MODULES = frozenset(
 # paths relative to backend/app. Nothing else may import them.
 LLM_SDK_MODULES = {
     "google": "agent/llm/gemini.py",  # google-genai
-    "openai": "agent/llm/xai.py",  # the openai SDK, pointed at xAI's OpenAI-compatible API
+    # the openai SDK, shared by the xAI and Groq providers (thin subclasses in xai.py / groq.py)
+    "openai": "agent/llm/openai_compat.py",
 }
 
 FORBIDDEN_CALLS = frozenset(
@@ -300,7 +301,7 @@ class TestLlmSdkPins:
     def test_the_pin_is_exactly_the_two_provider_modules(self) -> None:
         assert LLM_SDK_MODULES == {
             "google": "agent/llm/gemini.py",
-            "openai": "agent/llm/xai.py",
+            "openai": "agent/llm/openai_compat.py",
         }
         for relative in LLM_SDK_MODULES.values():
             assert (BACKEND_APP / relative).is_file(), relative
@@ -321,12 +322,25 @@ class TestLlmSdkPins:
             ]
             assert not found, f"{relative}: {found}"
 
-    def test_the_xai_module_imports_no_http_library_of_its_own(self) -> None:
-        source = (BACKEND_APP / "agent/llm/xai.py").read_text(encoding="utf-8")
-        assert [v for v in scan_source(source, "agent/llm/xai.py")] == []
+    @pytest.mark.parametrize(
+        "relative", ["agent/llm/openai_compat.py", "agent/llm/xai.py", "agent/llm/groq.py"]
+    )
+    def test_the_openai_provider_modules_import_no_http_library_of_their_own(
+        self, relative: str
+    ) -> None:
+        source = (BACKEND_APP / relative).read_text(encoding="utf-8")
+        assert scan_source(source, relative) == []
         roots = {n.split(".")[0] for n, _l, _b in _imported_names(ast.parse(source))}
         assert not roots & {"httpx", "httpx2", "httpcore", "httpcore2", "requests", "aiohttp"}
         assert "httpx" not in source
+
+    @pytest.mark.parametrize("relative", ["agent/llm/xai.py", "agent/llm/groq.py"])
+    def test_the_vendor_subclasses_do_not_import_the_sdk_themselves(self, relative: str) -> None:
+        """They reuse openai_compat.py: the SDK import stays in exactly one place."""
+        source = (BACKEND_APP / relative).read_text(encoding="utf-8")
+        roots = {n.split(".")[0] for n, _l, _b in _imported_names(ast.parse(source))}
+        assert "openai" not in roots
+        assert scan_source("from openai import AsyncOpenAI", relative) != []
 
     @pytest.mark.parametrize(
         "source",
@@ -347,18 +361,19 @@ class TestLlmSdkPins:
             assert any(v.rule == "llm-sdk-outside-provider-module" for v in found), (path, source)
 
     def test_each_sdk_is_allowed_only_in_its_own_module(self) -> None:
-        assert scan_source("from openai import AsyncOpenAI", "agent/llm/xai.py") == []
+        assert scan_source("from openai import AsyncOpenAI", "agent/llm/openai_compat.py") == []
         assert scan_source("from google import genai", "agent/llm/gemini.py") == []
         # the two provider modules must not borrow each other's SDK
         assert scan_source("from openai import AsyncOpenAI", "agent/llm/gemini.py") != []
-        assert scan_source("from google import genai", "agent/llm/xai.py") != []
+        assert scan_source("from google import genai", "agent/llm/openai_compat.py") != []
 
     def test_the_provider_module_is_not_an_http_pass(self) -> None:
-        assert scan_source("import subprocess", "agent/llm/xai.py") != []
-        assert scan_source("import socket", "agent/llm/xai.py") != []
-        assert scan_source("import httpx", "agent/llm/xai.py") != []
-        assert scan_source("import httpx2", "agent/llm/xai.py") != []
-        assert scan_source("import httpcore", "agent/llm/xai.py") != []
+        path = "agent/llm/openai_compat.py"
+        assert scan_source("import subprocess", path) != []
+        assert scan_source("import socket", path) != []
+        assert scan_source("import httpx", path) != []
+        assert scan_source("import httpx2", path) != []
+        assert scan_source("import httpcore", path) != []
 
 
 # ---------------------------------------------------------------------------------------------

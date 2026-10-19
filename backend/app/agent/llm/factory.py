@@ -6,6 +6,7 @@ from typing import Any
 
 from app.agent.llm.base import LLMProvider
 from app.agent.llm.gemini import GeminiProvider
+from app.agent.llm.groq import GroqProvider
 from app.agent.llm.mock import MockProvider
 from app.agent.llm.xai import XaiProvider
 from app.config import Settings
@@ -17,6 +18,7 @@ def make_provider(
     name: str | None = None,
     gemini_client: Any | None = None,
     xai_client: Any | None = None,
+    groq_client: Any | None = None,
 ) -> LLMProvider:
     chosen = name or settings.llm_provider
     if chosen == "mock":
@@ -39,4 +41,13 @@ def make_provider(
             min_interval=settings.xai_min_interval,
             client=xai_client,
         )
-    raise ValueError(f"unknown LLM provider {chosen!r}; expected 'mock', 'gemini' or 'xai'")
+    if chosen == "groq":
+        return GroqProvider(
+            settings.groq_api_key.get_secret_value(),
+            settings.groq_model,
+            timeout_s=settings.groq_timeout_seconds,
+            max_retries=settings.groq_max_retries,
+            min_interval=settings.groq_min_interval,
+            client=groq_client,
+        )
+    raise ValueError(f"unknown LLM provider {chosen!r}; expected 'mock', 'gemini', 'xai' or 'groq'")

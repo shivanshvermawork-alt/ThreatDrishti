@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     )
 
     # LLM (used from Phase 3)
-    llm_provider: Literal["mock", "gemini", "xai"] = "mock"
+    llm_provider: Literal["mock", "gemini", "xai", "groq"] = "mock"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.5-flash"
     gemini_timeout_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     xai_timeout_seconds: float = Field(default=120.0, ge=5.0, le=600.0)
     xai_max_retries: int = Field(default=6, ge=0, le=10)
     xai_min_interval: float = Field(default=1.0, ge=0.0, le=120.0)
+    # Groq through its OpenAI-compatible API; see app/agent/llm/groq.py.
+    groq_api_key: SecretStr = SecretStr("")
+    groq_model: str = "llama-3.3-70b-versatile"
+    groq_timeout_seconds: float = Field(default=60.0, ge=5.0, le=600.0)
+    groq_max_retries: int = Field(default=6, ge=0, le=10)
+    groq_min_interval: float = Field(default=2.0, ge=0.0, le=120.0)
 
     # Agent (Phase 4). When enabled, in-scope telemetry arriving on the WebSocket starts one agent
     # run per session at a time. Off in tests unless a test turns it on.
@@ -133,6 +139,8 @@ class Settings(BaseSettings):
             )
         if self.llm_provider == "xai" and not self.xai_api_key.get_secret_value():
             raise ValueError("LLM_PROVIDER=xai requires XAI_API_KEY (or use LLM_PROVIDER=mock)")
+        if self.llm_provider == "groq" and not self.groq_api_key.get_secret_value():
+            raise ValueError("LLM_PROVIDER=groq requires GROQ_API_KEY (or use LLM_PROVIDER=mock)")
         return self
 
     def is_origin_allowed(self, origin: str) -> bool:

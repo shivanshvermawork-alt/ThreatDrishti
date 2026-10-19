@@ -419,12 +419,12 @@ class TestConfigAndFactory:
         assert make_provider(settings, name="mock").name == "mock"
         keyed = make_settings(tmp_path, xai_api_key=KEY)
         assert make_provider(keyed, name="xai", xai_client=FakeClient([])).name == "xai"
-        with pytest.raises(ValueError, match="'mock', 'gemini' or 'xai'"):
+        with pytest.raises(ValueError, match="'mock', 'gemini', 'xai' or 'groq'"):
             make_provider(settings, name="nope")
 
 
 class TestTheSdkIsImportedInOneModuleOnly:
-    def test_openai_is_imported_only_by_xai_py(self) -> None:
+    def test_openai_is_imported_only_by_the_shared_provider_module(self) -> None:
         root = Path(__file__).resolve().parents[1] / "app"
         offenders = [
             p.relative_to(root).as_posix()
@@ -432,7 +432,7 @@ class TestTheSdkIsImportedInOneModuleOnly:
             if "from openai" in p.read_text(encoding="utf-8")
             or "import openai" in p.read_text(encoding="utf-8")
         ]
-        assert offenders == ["agent/llm/xai.py"]
+        assert offenders == ["agent/llm/openai_compat.py"]
 
     def test_the_base_url_literal_lives_only_in_xai_py(self) -> None:
         root = Path(__file__).resolve().parents[1] / "app"

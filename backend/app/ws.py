@@ -1,4 +1,9 @@
-"""WebSocket endpoint /ws/react-stream. Phase 1: hello, heartbeat, telemetry; no agent logic."""
+"""WebSocket endpoint /ws/react-stream: hello, heartbeat, telemetry, agent stream, review decisions.
+
+In-scope telemetry starts the agent (when ``AGENT_ENABLED``); its thoughts, tool calls, tool results
+and review cards are streamed back with the same envelope and per-sender ``seq`` numbers. A
+``review_decision`` only updates the finding and the audit log; it never acts on a target.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +19,10 @@ from pydantic import BaseModel, ValidationError
 from starlette.websockets import WebSocketDisconnect, WebSocketState
 
 from app import PROTOCOL_VERSION, __version__
+from app.agent.llm.base import LLMError
+from app.agent.llm.factory import make_provider
+from app.agent.loop import AgentLoop, review_card
+from app.agent.store import ReviewError, decide_finding
 from app.config import Settings
 from app.db import (
     close_audit_session,
@@ -28,6 +37,7 @@ from app.schemas import (
     Envelope,
     ErrorCode,
     ErrorPayload,
+    HaltPayload,
     HeartbeatPayload,
     HelloAckPayload,
     HelloPayload,
@@ -58,6 +68,7 @@ CLOSE_IDLE = 4408
 CLOSE_DUPLICATE = 4409
 CLOSE_TOO_LARGE = 1009
 CLOSE_INTERNAL = 1011
+CLOSE_NORMAL = 1000
 
 
 def _extract_token(websocket: WebSocket) -> str | None:
@@ -90,22 +101,28 @@ class StreamConnection:
         self.seq_out = 0
         self.last_seq_in = 0
         self.greeted = False
+        self.halted = False
+        self.agent_task: asyncio.Task[None] | None = None
+        self._send_lock = asyncio.Lock()
 
     # ------------------------------------------------------------------ sending
 
     async def send(self, type_: MessageType, payload: BaseModel | dict[str, Any]) -> None:
-        self.seq_out += 1
         body = payload.model_dump(mode="json") if isinstance(payload, BaseModel) else payload
-        envelope = {
-            "type": type_.value,
-            "session_id": self.claims.session_id,
-            "seq": self.seq_out,
-            "timestamp": datetime.now(UTC)
-            .isoformat(timespec="milliseconds")
-            .replace("+00:00", "Z"),
-            "payload": body,
-        }
-        await self.ws.send_text(json.dumps(envelope))
+        # One lock around "number it, then send it": the agent task and the receive loop both send,
+        # and seq numbers must reach the client in order.
+        async with self._send_lock:
+            self.seq_out += 1
+            envelope = {
+                "type": type_.value,
+                "session_id": self.claims.session_id,
+                "seq": self.seq_out,
+                "timestamp": datetime.now(UTC)
+                .isoformat(timespec="milliseconds")
+                .replace("+00:00", "Z"),
+                "payload": body,
+            }
+            await self.ws.send_text(json.dumps(envelope))
 
     async def send_error(
         self,
@@ -240,6 +257,8 @@ class StreamConnection:
                     await self.on_telemetry(envelope)
                 case MessageType.REVIEW_DECISION:
                     await self.on_review_decision(envelope)
+                case MessageType.HALT:
+                    await self.on_halt(envelope)
         except ValidationError as exc:
             await self.send_error(
                 ErrorCode.INVALID_PAYLOAD,
@@ -290,6 +309,13 @@ class StreamConnection:
 
     async def on_telemetry(self, envelope: Envelope) -> None:
         telemetry = TelemetryPayload.model_validate(envelope.payload)
+        if self.halted:
+            await self.send_error(
+                ErrorCode.HALTED,
+                "the kill switch was pressed; telemetry is ignored",
+                ref_seq=envelope.seq,
+            )
+            return
 
         project = await run_db(get_project, self.engine, self.claims.project_id)
         if project is None:
@@ -330,14 +356,89 @@ class StreamConnection:
             MessageType.TELEMETRY_ACK,
             TelemetryAckPayload(ref_seq=envelope.seq, audit_id=audit_id),
         )
+        await self.maybe_start_agent(telemetry, scope, envelope.seq)
+
+    async def maybe_start_agent(
+        self, telemetry: TelemetryPayload, scope: ScopeValidator, ref_seq: int
+    ) -> None:
+        """Start one agent run for this telemetry, unless disabled or one is already running."""
+        if not self.settings.agent_enabled:
+            return
+        if self.agent_task is not None and not self.agent_task.done():
+            await self.audit("system", "agent_skipped_busy", {"ref_seq": ref_seq})
+            return
+        self.agent_task = asyncio.create_task(self.run_agent(telemetry, scope))
+
+    async def run_agent(self, telemetry: TelemetryPayload, scope: ScopeValidator) -> None:
+        try:
+            provider = make_provider(self.settings)
+        except (ValueError, LLMError) as exc:
+            await self.audit("agent", "agent_not_started", {"reason": str(exc)[:200]})
+            return
+        loop = AgentLoop(
+            engine=self.engine,
+            settings=self.settings,
+            provider=provider,
+            scope=scope,
+            telemetry=telemetry.model_dump(mode="json"),
+            project_id=self.claims.project_id,
+            session_id=self.claims.session_id,
+            emit=self.send,
+            target=self.settings.recon_fixture_target,
+            recon_mode=self.settings.recon_mode,
+        )
+        try:
+            await loop.run()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("agent run failed for session %s", self.claims.session_id)
+            await self.audit("agent", "agent_error", {"error": "internal error"})
+
+    def cancel_agent(self) -> None:
+        if self.agent_task is not None and not self.agent_task.done():
+            self.agent_task.cancel()
+
+    async def on_halt(self, envelope: Envelope) -> None:
+        """Kill switch: stop the running agent, record it, acknowledge, and close the connection."""
+        halt = HaltPayload.model_validate(envelope.payload)
+        self.halted = True
+        was_running = self.agent_task is not None and not self.agent_task.done()
+        task = self.agent_task
+        self.cancel_agent()
+        if task is not None and was_running:
+            # Let the loop write its own ``agent_cancelled`` audit row before we answer.
+            await asyncio.wait([task], timeout=5)
+        await self.audit(
+            "human",
+            "halted",
+            {"reason": (halt.reason or "")[:200], "agent_was_running": was_running},
+        )
+        await self.send(MessageType.HALT_ACK, {"agent_cancelled": was_running})
+        await self.close(CLOSE_NORMAL)
 
     async def on_review_decision(self, envelope: Envelope) -> None:
-        ReviewDecisionPayload.model_validate(envelope.payload)
-        await self.send_error(
-            ErrorCode.NOT_IMPLEMENTED,
-            "review decisions are not implemented yet (planned for Phase 4)",
-            ref_seq=envelope.seq,
-        )
+        decision = ReviewDecisionPayload.model_validate(envelope.payload)
+        try:
+            finding = await run_db(
+                decide_finding,
+                self.engine,
+                project_id=self.claims.project_id,
+                session_id=self.claims.session_id,
+                finding_id=decision.finding_id,
+                decision=decision.decision,
+                note=decision.note,
+            )
+        except ReviewError as exc:
+            code = (
+                ErrorCode.UNKNOWN_FINDING
+                if exc.code == "unknown_finding"
+                else ErrorCode.ALREADY_REVIEWED
+            )
+            await self.send_error(code, str(exc), ref_seq=envelope.seq)
+            return
+        # The updated card is the acknowledgement. Nothing is sent to, or done to, any target.
+        await self.send(MessageType.REVIEW_CARD, review_card(finding))
 
 
 @router.websocket("/ws/react-stream")
@@ -393,6 +494,7 @@ async def react_stream(websocket: WebSocket) -> None:
         except Exception:  # noqa: BLE001  # the socket may already be gone
             logger.debug("could not report internal error to client", exc_info=True)
     finally:
+        connection.cancel_agent()
         state.active_sessions.discard(claims.session_id)
         # Shielded: cleanup and the audit record must survive the task being cancelled
         # (server shutdown, test client teardown).

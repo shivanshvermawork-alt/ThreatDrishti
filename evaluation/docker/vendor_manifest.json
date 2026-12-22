@@ -1,0 +1,39 @@
+{
+  "_note": "Real, unmodified library files vendored from the official npm packages for the Docker benchmark targets T4 and T5. `python -m pytest backend/tests/test_vendor.py` re-checks every hash and version string.",
+  "fetched_on": "2026-10-15",
+  "files": [
+    {
+      "path": "t4/html/assets/js/jquery-3.4.1.min.js",
+      "package": "jquery",
+      "version": "3.4.1",
+      "source": "npm registry tarball jquery-3.4.1.tgz, file dist/jquery.min.js",
+      "tarball_sha1": "714f1f8d9dde4bdfa55764ba37ef214630d80ef2",
+      "tarball_integrity": "sha512-36+AdBzCL+y6qjw5Tx7HgzeGCzC81MDDgaUP8ld2zhx58HdqXGoBd+tHdrBMiyjGQs0Hxs/MLZTu/eHNJJuWPw==",
+      "sha256": "0925e8ad7bd971391a8b1e98be8e87a6971919eb5b60c196485941c3c1df089a",
+      "bytes": 88145,
+      "must_contain": "jQuery v3.4.1"
+    },
+    {
+      "path": "t4/html/assets/js/bootstrap-3.3.7.min.js",
+      "package": "bootstrap",
+      "version": "3.3.7",
+      "source": "npm registry tarball bootstrap-3.3.7.tgz, file dist/js/bootstrap.min.js",
+      "tarball_sha1": "5a389394549f23330875a3b150656574f8a9eb71",
+      "tarball_integrity": "sha512-qcFaisBrcBhTFkz1IUnGDYnX6ZWfFzH8zOixUDtHW9Ip+r+7MfMFav2rzy7cIHc7rgIg7xjhWBoo1mS/U26j4g==",
+      "sha256": "53964478a7c634e8dad34ecc303dd8048d00dce4993906de1bacf67f663486ef",
+      "bytes": 37045,
+      "must_contain": "Bootstrap v3.3.7"
+    },
+    {
+      "path": "t5/html/assets/js/jquery-3.7.1.min.js",
+      "package": "jquery",
+      "version": "3.7.1",
+      "source": "npm registry tarball jquery-3.7.1.tgz, file dist/jquery.min.js",
+      "tarball_sha1": "083ef98927c9a6a74d05a6af02806566d16274de",
+      "tarball_integrity": "sha512-m4avr8yL8kmFN8psrbFFFmB/If14iN5o9nw/NgnnM+kybDJpRsAynV2BsfpTYrTRysYUdADVD7CkUUizgkpLfg==",
+      "sha256": "fc9a93dd241f6b045cbff0481cf4e1901becd0e12fb45166a8f17f95823f0b1a",
+      "bytes": 87533,
+      "must_contain": "jQuery v3.7.1"
+    }
+  ]
+}

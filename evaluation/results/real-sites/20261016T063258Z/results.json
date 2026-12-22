@@ -1,0 +1,430 @@
+{
+  "schema": 1,
+  "label": "real sites, 3 sites, not a benchmark of arbitrary sites",
+  "stamp": "pipeline test, not a measurement of LLM behaviour",
+  "run": {
+    "started_at": "2026-10-16T06:32:52+00:00",
+    "provider": "mock",
+    "model": null,
+    "telemetry_source": "export",
+    "sites_file_sha256": "48e93b167c5e906eb541a428a70cd7cba6ee702f43b07af24a864c417c02dcd5",
+    "nvd_snapshot": "c8bc4c89693d34be",
+    "collector_user_agent": null,
+    "recon": "crt.sh and exposure data were NOT consulted (neutral placeholder fixtures)"
+  },
+  "sites": [
+    {
+      "site": "local-dvwa",
+      "url": "http://dvwa.localhost:19001/",
+      "owner_permission": "own",
+      "status": "scored",
+      "components": [
+        {
+          "product": "apache_httpd",
+          "true_version": "2.4.25",
+          "source_of_truth": "docker exec td-dvwa apache2 -v",
+          "detected": true,
+          "detected_version": "2.4.25",
+          "version_outcome": "correct",
+          "surfaced_cves": [
+            "CVE-2006-20001",
+            "CVE-2017-15710",
+            "CVE-2017-15715",
+            "CVE-2017-3167",
+            "CVE-2017-3169",
+            "CVE-2017-7659",
+            "CVE-2017-7668",
+            "CVE-2017-7679",
+            "CVE-2017-9788",
+            "CVE-2017-9798",
+            "CVE-2018-11763",
+            "CVE-2018-1283",
+            "CVE-2018-1301",
+            "CVE-2018-1302",
+            "CVE-2018-1303",
+            "CVE-2018-1312",
+            "CVE-2018-1333",
+            "CVE-2018-17189",
+            "CVE-2018-17199",
+            "CVE-2019-0196",
+            "CVE-2019-0211",
+            "CVE-2019-0217",
+            "CVE-2019-0220",
+            "CVE-2019-10081",
+            "CVE-2019-10082",
+            "CVE-2019-10092",
+            "CVE-2019-10098",
+            "CVE-2019-17567",
+            "CVE-2019-9517",
+            "CVE-2020-11993",
+            "CVE-2020-13938",
+            "CVE-2020-1927",
+            "CVE-2020-1934",
+            "CVE-2020-35452",
+            "CVE-2020-9490",
+            "CVE-2021-26690",
+            "CVE-2021-26691",
+            "CVE-2021-33193",
+            "CVE-2021-34798",
+            "CVE-2021-39275",
+            "CVE-2021-40438",
+            "CVE-2021-44224",
+            "CVE-2021-44790",
+            "CVE-2022-22719",
+            "CVE-2022-22720",
+            "CVE-2022-22721",
+            "CVE-2022-23943",
+            "CVE-2022-26377",
+            "CVE-2022-28330",
+            "CVE-2022-28614",
+            "CVE-2022-28615",
+            "CVE-2022-29404",
+            "CVE-2022-30556",
+            "CVE-2022-31813",
+            "CVE-2022-36760",
+            "CVE-2022-37436",
+            "CVE-2023-25690",
+            "CVE-2023-31122",
+            "CVE-2023-38709",
+            "CVE-2023-45802",
+            "CVE-2024-24795",
+            "CVE-2024-27316",
+            "CVE-2024-38472",
+            "CVE-2024-38473",
+            "CVE-2024-38474",
+            "CVE-2024-38475",
+            "CVE-2024-38476",
+            "CVE-2024-38477",
+            "CVE-2024-39573",
+            "CVE-2024-40898",
+            "CVE-2024-42516",
+            "CVE-2024-43204",
+            "CVE-2024-43394",
+            "CVE-2024-47252",
+            "CVE-2025-49812",
+            "CVE-2025-53020",
+            "CVE-2025-58098",
+            "CVE-2025-59775",
+            "CVE-2025-65082",
+            "CVE-2025-66200",
+            "CVE-2026-24072",
+            "CVE-2026-28780",
+            "CVE-2026-29167",
+            "CVE-2026-29169",
+            "CVE-2026-29170",
+            "CVE-2026-33006",
+            "CVE-2026-33007",
+            "CVE-2026-33523",
+            "CVE-2026-33857",
+            "CVE-2026-34032",
+            "CVE-2026-34059",
+            "CVE-2026-34355",
+            "CVE-2026-34356",
+            "CVE-2026-42356",
+            "CVE-2026-42528",
+            "CVE-2026-42535",
+            "CVE-2026-42536",
+            "CVE-2026-43951",
+            "CVE-2026-44119",
+            "CVE-2026-44185",
+            "CVE-2026-44186",
+            "CVE-2026-44631",
+            "CVE-2026-46729",
+            "CVE-2026-48005",
+            "CVE-2026-49975",
+            "CVE-2026-56153",
+            "CVE-2026-56154",
+            "CVE-2026-56449",
+            "CVE-2026-57941",
+            "CVE-2026-58415",
+            "CVE-2026-59685",
+            "CVE-2026-59797",
+            "CVE-2026-63045",
+            "CVE-2026-63292",
+            "CVE-2026-63686",
+            "CVE-2026-73636",
+            "CVE-2026-73637",
+            "CVE-2026-79768",
+            "CVE-2026-93546"
+          ],
+          "expected_cves": 119,
+          "oracle_note": "19 CVE(s) with non-numeric rules were not judged",
+          "cve_scoring": {
+            "tp": 119,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "false_positive_cves": [],
+          "missed_cves": []
+        },
+        {
+          "product": "php",
+          "true_version": "7.0.30",
+          "source_of_truth": "docker exec td-dvwa php -v (7.0.30-0+deb9u1, Debian-patched)",
+          "detected": false,
+          "detected_version": null,
+          "version_outcome": "missed",
+          "surfaced_cves": [],
+          "expected_cves": 32,
+          "oracle_note": "224 CVE(s) with non-numeric rules were not judged",
+          "cve_scoring": "not scored: no version was reported",
+          "not_surfaced_expected": 32
+        }
+      ],
+      "undeclared_detections": [],
+      "exposes_version": true,
+      "distro_backport_risk": {
+        "sign": "server: Apache/2.4.25 (Debian)",
+        "note": "surfaced CVEs for this site are possible back-port false positives, unverified"
+      },
+      "surfaced_total": 119,
+      "notes": "Old Debian 9 image. Distro back-ports are expected, so CVE over-reporting is likely.",
+      "collector_notes": [
+        "telemetry exported from the extension's local database"
+      ],
+      "agent": {
+        "status": "completed",
+        "stop_reason": "converged",
+        "rounds": 2,
+        "tool_calls": 3
+      }
+    },
+    {
+      "site": "local-jenkins",
+      "url": "http://jenkins.localhost:19002/",
+      "owner_permission": "own",
+      "status": "scored",
+      "components": [
+        {
+          "product": "jenkins",
+          "true_version": "2.541.3",
+          "source_of_truth": "docker exec td-jenkins java -jar /usr/share/jenkins/jenkins.war --version",
+          "detected": true,
+          "detected_version": "2.541.3",
+          "version_outcome": "correct",
+          "surfaced_cves": [
+            "CVE-2026-27099",
+            "CVE-2026-27100",
+            "CVE-2026-33001",
+            "CVE-2026-33002",
+            "CVE-2026-53435",
+            "CVE-2026-53436",
+            "CVE-2026-53437",
+            "CVE-2026-53438",
+            "CVE-2026-53439",
+            "CVE-2026-53440",
+            "CVE-2026-53441",
+            "CVE-2026-53442",
+            "CVE-2026-70427",
+            "CVE-2026-70428",
+            "CVE-2026-70429",
+            "CVE-2026-70430",
+            "CVE-2026-84645",
+            "CVE-2026-84646",
+            "CVE-2026-84648",
+            "CVE-2026-84650",
+            "CVE-2026-84651",
+            "CVE-2026-84652",
+            "CVE-2026-84653",
+            "CVE-2026-84655",
+            "CVE-2026-84656",
+            "CVE-2026-84657"
+          ],
+          "expected_cves": 26,
+          "oracle_note": null,
+          "cve_scoring": {
+            "tp": 26,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "false_positive_cves": [],
+          "missed_cves": []
+        }
+      ],
+      "undeclared_detections": [
+        {
+          "id": "jetty",
+          "version": "12.1.5"
+        }
+      ],
+      "exposes_version": true,
+      "distro_backport_risk": null,
+      "surfaced_total": 26,
+      "notes": "Current LTS, so few or no known CVEs are expected.",
+      "collector_notes": [
+        "telemetry exported from the extension's local database"
+      ],
+      "agent": {
+        "status": "completed",
+        "stop_reason": "converged",
+        "rounds": 2,
+        "tool_calls": 4
+      }
+    },
+    {
+      "site": "local-phpmyadmin",
+      "url": "http://pma.localhost:19003/",
+      "owner_permission": "own",
+      "status": "scored",
+      "components": [
+        {
+          "product": "phpmyadmin",
+          "true_version": "5.2.3",
+          "source_of_truth": "docker exec td-pma printenv VERSION",
+          "detected": true,
+          "detected_version": null,
+          "version_outcome": "not_observed",
+          "surfaced_cves": [],
+          "expected_cves": null,
+          "oracle_note": "oracle unavailable: no snapshot file phpmyadmin__phpmyadmin.json in C:\\Users\\shiva\\OneDrive\\Desktop\\ThreatDrishtiAI\\data\\nvd_snapshot",
+          "cve_scoring": "not scored: no version was reported",
+          "not_surfaced_expected": null
+        },
+        {
+          "product": "apache_httpd",
+          "true_version": "2.4.68",
+          "source_of_truth": "docker exec td-pma apache2 -v",
+          "detected": true,
+          "detected_version": "2.4.68",
+          "version_outcome": "correct",
+          "surfaced_cves": [
+            "CVE-2026-42356",
+            "CVE-2026-42528",
+            "CVE-2026-46729",
+            "CVE-2026-47360",
+            "CVE-2026-48005",
+            "CVE-2026-56153",
+            "CVE-2026-56154",
+            "CVE-2026-56449",
+            "CVE-2026-57941",
+            "CVE-2026-58415",
+            "CVE-2026-59685",
+            "CVE-2026-59797",
+            "CVE-2026-63045",
+            "CVE-2026-63292",
+            "CVE-2026-63686",
+            "CVE-2026-63718",
+            "CVE-2026-73636",
+            "CVE-2026-73637",
+            "CVE-2026-79768",
+            "CVE-2026-93546"
+          ],
+          "expected_cves": 20,
+          "oracle_note": "19 CVE(s) with non-numeric rules were not judged",
+          "cve_scoring": {
+            "tp": 20,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "false_positive_cves": [],
+          "missed_cves": []
+        },
+        {
+          "product": "php",
+          "true_version": "8.3.35",
+          "source_of_truth": "docker exec td-pma php -v",
+          "detected": true,
+          "detected_version": "8.3.35",
+          "version_outcome": "correct",
+          "surfaced_cves": [
+            "CVE-2007-3205"
+          ],
+          "expected_cves": 1,
+          "oracle_note": "225 CVE(s) with non-numeric rules were not judged",
+          "cve_scoring": {
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "false_positive_cves": [],
+          "missed_cves": []
+        }
+      ],
+      "undeclared_detections": [
+        {
+          "id": "jquery",
+          "version": "3.7.1"
+        },
+        {
+          "id": "jquery_ui",
+          "version": "1.13.3"
+        },
+        {
+          "id": "bootstrap",
+          "version": null
+        }
+      ],
+      "exposes_version": true,
+      "distro_backport_risk": {
+        "sign": "server: Apache/2.4.68 (Debian)",
+        "note": "surfaced CVEs for this site are possible back-port false positives, unverified"
+      },
+      "surfaced_total": 21,
+      "notes": "Recent official image.",
+      "collector_notes": [
+        "telemetry exported from the extension's local database"
+      ],
+      "agent": {
+        "status": "completed",
+        "stop_reason": "converged",
+        "rounds": 2,
+        "tool_calls": 6
+      }
+    }
+  ],
+  "aggregate": {
+    "label": "real sites, 3 sites, not a benchmark of arbitrary sites",
+    "sites_listed": 3,
+    "sites_scored": 3,
+    "sites_not_scored": {},
+    "components": 6,
+    "version_outcomes": {
+      "correct": 4,
+      "wrong": 0,
+      "not_observed": 1,
+      "unknown_correct": 0,
+      "unverifiable": 0,
+      "missed": 1
+    },
+    "detected_components": 5,
+    "coverage_sites_exposing_a_version": {
+      "sites": 3,
+      "of": 3,
+      "share": 1.0
+    },
+    "micro": {
+      "components_with_correct_version": 4,
+      "tp": 166,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "misread_version_cost": {
+      "cves_surfaced_for_misread_versions": 0,
+      "of_which_not_in_the_true_version_set": 0
+    },
+    "distro_backport_risk_sites": [
+      "local-dvwa",
+      "local-phpmyadmin"
+    ]
+  },
+  "not_measured": [
+    "how the pipeline fares on sites that are not in this list",
+    "components that a site runs but the sites file does not declare (listed as undeclared detections, never scored)",
+    "whether CVEs surfaced for distribution packages are really fixed by back-ports (flagged, unverified)"
+  ]
+}

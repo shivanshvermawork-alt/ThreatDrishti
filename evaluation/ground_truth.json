@@ -1,0 +1,52 @@
+{
+  "_note": "What is really deployed in each benchmark target, written by hand from docs/SPEC.md section 7 and evaluation/docker/docker-compose.yml. The expected CVE sets are NOT stored here: the runner derives them from the raw NVD snapshot with an independent oracle (evaluation/benchmark/oracle.py). 'cpe' lists every vendor:product spelling NVD uses for that product (SPEC 5.9). 'observable: false' means the version cannot be seen passively (server_tokens off); the component still counts in ground_truth_all but not in the observable ground truth the precision/recall use. 'headline_cves' are the ids SPEC.md names for the target; they are a hand-written subset used as a sanity check, not as the ground truth.",
+  "version": 1,
+  "targets": {
+    "T1": {
+      "name": "Apache HTTP Server 2.4.49",
+      "image": "httpd:2.4.49",
+      "components": [
+        { "label": "Apache HTTP Server 2.4.49", "cpe": [["apache", "http_server"]], "version": "2.4.49", "observable": true }
+      ],
+      "headline_cves": ["CVE-2021-41773", "CVE-2021-42013"]
+    },
+    "T2": {
+      "name": "nginx 1.20.0",
+      "image": "nginx:1.20.0",
+      "components": [
+        { "label": "nginx 1.20.0", "cpe": [["f5", "nginx"], ["nginx", "nginx"]], "version": "1.20.0", "observable": true }
+      ],
+      "headline_cves": ["CVE-2021-23017"]
+    },
+    "T3": {
+      "name": "Apache Tomcat 9.0.30",
+      "image": "tomcat:9.0.30",
+      "components": [
+        { "label": "Apache Tomcat 9.0.30", "cpe": [["apache", "tomcat"]], "version": "9.0.30", "observable": true }
+      ],
+      "headline_cves": ["CVE-2020-1938"]
+    },
+    "T4": {
+      "name": "Static site on nginx 1.28.0 (version hidden) with jQuery 3.4.1 and Bootstrap 3.3.7",
+      "image": "nginx:1.28.0",
+      "components": [
+        { "label": "jQuery 3.4.1", "cpe": [["jquery", "jquery"]], "version": "3.4.1", "observable": true },
+        { "label": "Bootstrap 3.3.7", "cpe": [["getbootstrap", "bootstrap"], ["twitter", "bootstrap"]], "version": "3.3.7", "observable": true },
+        { "label": "nginx 1.28.0 (server_tokens off)", "cpe": [["f5", "nginx"], ["nginx", "nginx"]], "version": "1.28.0", "observable": false }
+      ],
+      "headline_cves": [
+        "CVE-2020-11022", "CVE-2020-11023",
+        "CVE-2016-10735", "CVE-2018-14040", "CVE-2018-14042", "CVE-2018-20676", "CVE-2018-20677", "CVE-2019-8331"
+      ]
+    },
+    "T5": {
+      "name": "Control: nginx 1.28.0 (version hidden) with jQuery 3.7.1",
+      "image": "nginx:1.28.0",
+      "components": [
+        { "label": "jQuery 3.7.1", "cpe": [["jquery", "jquery"]], "version": "3.7.1", "observable": true },
+        { "label": "nginx 1.28.0 (server_tokens off)", "cpe": [["f5", "nginx"], ["nginx", "nginx"]], "version": "1.28.0", "observable": false }
+      ],
+      "headline_cves": []
+    }
+  }
+}

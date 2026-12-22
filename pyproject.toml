@@ -20,6 +20,14 @@ select = [
 [tool.ruff.lint.per-file-ignores]
 # Tests use bare asserts and deliberately contain hostile-looking strings.
 "backend/tests/**" = ["S101", "S105", "S106", "S108"]
+# The benchmark harness is mostly report prose and data tables in long strings; E501 is not enforced
+# there or in its test (every other rule is).
+"evaluation/**" = ["E501"]
+"backend/tests/test_benchmark.py" = ["E501"]
+"backend/tests/test_real_sites.py" = ["E501"]
+# imports the `nvd` fixture from test_agent_loop and re-declares it as a test argument
+"backend/tests/test_fixed_in.py" = ["F811"]
+"backend/tests/test_risk.py" = ["F811", "E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
@@ -27,6 +35,9 @@ pythonpath = ["backend"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers"
+markers = [
+    "allow_network: let this test open real network connections (none do; fixtures and mocks are used)",
+]
 filterwarnings = [
     "error::pytest.PytestUnraisableExceptionWarning",
     # Starlette 1.x nags that TestClient prefers `httpx2`; the project pins httpx on purpose.

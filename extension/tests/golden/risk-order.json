@@ -1,0 +1,21 @@
+{
+  "_note": "SYNTHETIC test vectors for the display order: KEV first, then EPSS percentile, then CVSS, then CVE id. Entries without EPSS data sort after scored ones. Read by backend/tests/test_risk.py and extension/tests/risk.test.ts so the two implementations cannot drift.",
+  "cards": [
+    { "cve_id": "CVE-2099-0005", "cvss_v3_score": 9.8, "risk": { "kev": { "status": "not_listed" }, "epss": { "status": "scored", "percentile": 0.99 } } },
+    { "cve_id": "CVE-2099-0004", "cvss_v3_score": 5.0, "risk": { "kev": { "status": "listed" }, "epss": { "status": "scored", "percentile": 0.1 } } },
+    { "cve_id": "CVE-2099-0003", "cvss_v3_score": 4.0, "risk": { "kev": { "status": "listed" }, "epss": { "status": "scored", "percentile": 0.8 } } },
+    { "cve_id": "CVE-2099-0002", "cvss_v3_score": 9.9, "risk": { "kev": { "status": "not_listed" }, "epss": { "status": "scored", "percentile": 0.99 } } },
+    { "cve_id": "CVE-2099-0001", "cvss_v3_score": 10.0, "risk": { "kev": { "status": "no_data" }, "epss": { "status": "no_data" } } },
+    { "cve_id": "CVE-2099-0000", "cvss_v3_score": null, "risk": { "kev": { "status": "no_data" }, "epss": { "status": "no_data" } } },
+    { "cve_id": "CVE-2099-0006", "cvss_v3_score": 7.0, "risk": { "kev": { "status": "not_listed" }, "epss": { "status": "scored", "percentile": 0.0 } } }
+  ],
+  "expected_order": [
+    "CVE-2099-0003",
+    "CVE-2099-0004",
+    "CVE-2099-0002",
+    "CVE-2099-0005",
+    "CVE-2099-0006",
+    "CVE-2099-0001",
+    "CVE-2099-0000"
+  ]
+}

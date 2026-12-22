@@ -1,0 +1,65 @@
+{
+  "_fixture": {
+    "synthetic": false,
+    "label": "captured by the extension in the user's own browser, exported from the local database, 2026-10-16",
+    "source": "export"
+  },
+  "payload": {
+    "url": "http://pma.localhost:19003/",
+    "status_code": 200,
+    "headers": {
+      "server": "Apache/2.4.68 (Debian)",
+      "x-powered-by": "PHP/8.3.35",
+      "last-modified": "Fri, 16 Oct 2026 06:32:18 +0000",
+      "content-type": "text/html; charset=utf-8"
+    },
+    "script_urls": [
+      "http://pma.localhost:19003/js/vendor/jquery/jquery.min.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/jquery/jquery-migrate.min.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/sprintf.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/ajax.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/keyhandler.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/jquery/jquery-ui.min.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/name-conflict-fixes.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/bootstrap/bootstrap.bundle.min.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/js.cookie.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/jquery/jquery.validate.min.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/jquery/jquery-ui-timepicker-addon.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/jquery/jquery.debounce-1.0.6.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/menu_resizer.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/cross_framing_protection.js?v=5.2.3",
+      "http://pma.localhost:19003/js/messages.php?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/config.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/doclinks.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/functions.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/navigation.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/indexes.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/common.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/page_settings.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/codemirror/lib/codemirror.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/codemirror/mode/sql/sql.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/codemirror/addon/runmode/runmode.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/codemirror/addon/hint/show-hint.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/codemirror/addon/hint/sql-hint.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/codemirror/addon/lint/lint.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/codemirror/addon/lint/sql-lint.js?v=5.2.3",
+      "http://pma.localhost:19003/js/vendor/tracekit.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/error_report.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/drag_drop_import.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/shortcuts_handler.js?v=5.2.3",
+      "http://pma.localhost:19003/js/dist/console.js?v=5.2.3"
+    ],
+    "dom_markers": [
+      "title=phpMyAdmin",
+      "h3=Welcome to phpMyAdmin",
+      "global:jQuery.fn.jquery=3.7.1",
+      "global:jQuery.ui.version=1.13.3"
+    ],
+    "cookie_names": [
+      "phpMyAdmin",
+      "pma_lang"
+    ],
+    "remote_ip": null,
+    "captured_at": "2026-10-16T06:32:19.231000Z"
+  }
+}

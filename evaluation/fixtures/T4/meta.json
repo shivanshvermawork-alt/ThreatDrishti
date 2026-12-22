@@ -1,0 +1,36 @@
+{
+  "_fixture": {
+    "synthetic": true,
+    "note": "synthetic fixture: hand-built in the real response format for the benchmark target; not recorded from any live system. Replace with `python -m app.recon record <target>` output if you want real data."
+  },
+  "meta": {
+    "id": "T4",
+    "name": "Static site on a current nginx with old front-end libraries",
+    "pinned": "nginx (current, version hidden) + jQuery 3.4.1 + Bootstrap 3.3.7",
+    "host": "t4.staging.example.test",
+    "ip": "10.20.0.14",
+    "crtsh_domain": "t4.staging.example.test",
+    "scope": {
+      "allowed_domains": [
+        "t4.staging.example.test"
+      ],
+      "allowed_cidrs": [
+        "10.20.0.0/24"
+      ]
+    },
+    "expected_technologies": [
+      {
+        "id": "nginx",
+        "version": null
+      },
+      {
+        "id": "jquery",
+        "version": "3.4.1"
+      },
+      {
+        "id": "bootstrap",
+        "version": "3.3.7"
+      }
+    ]
+  }
+}

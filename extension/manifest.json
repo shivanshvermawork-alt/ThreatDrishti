@@ -28,9 +28,10 @@
     "service_worker": "background.js"
   },
 
-  "permissions": ["sidePanel", "storage", "activeTab", "webRequest"],
+  "_comment_permissions": "sidePanel: the UI. storage: scope, settings, kill-switch state. webRequest: OBSERVE-ONLY listeners (no blocking permission, no declarative rules). scripting: two read-only injections after an in-scope page loads. Nothing else; backend/tests/test_extension_manifest.py and extension/tests/manifest.test.ts fail the build if this list grows.",
+  "permissions": ["sidePanel", "storage", "webRequest", "scripting"],
 
-  "_comment_host_permissions": "Phase 1 only needs to reach the local backend. Target-site access is NOT granted here: from Phase 4 the extension asks for each in-scope domain at runtime via optional_host_permissions, so the granted host list is always narrowed to the project's scope config instead of <all_urls>.",
+  "_comment_host_permissions": "Required host access is the local backend only. Target sites are never granted here: the side panel requests each in-scope domain at runtime with chrome.permissions.request (a user gesture, one domain at a time). optional_host_permissions only DECLARES which patterns may be requested; it grants nothing and is not <all_urls>.",
   "host_permissions": ["http://localhost:8000/*", "http://127.0.0.1:8000/*"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
 

@@ -1,0 +1,40 @@
+{
+  "_fixture": {
+    "synthetic": false,
+    "label": "captured from local Docker container, real server response, 2026-10-15, image nginx:1.28.0@sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609",
+    "source": "local Docker container (loopback), one GET /",
+    "captured_on": "2026-10-15",
+    "image": "nginx:1.28.0",
+    "image_digest": "sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609",
+    "raw_header_names": [
+      "Server",
+      "Date",
+      "Content-Type",
+      "Content-Length",
+      "Last-Modified",
+      "Connection",
+      "ETag",
+      "Accept-Ranges"
+    ]
+  },
+  "payload": {
+    "url": "http://127.0.0.1:18085/",
+    "status_code": 200,
+    "headers": {
+      "server": "nginx",
+      "content-type": "text/html",
+      "last-modified": "Wed, 14 Oct 2026 12:38:40 GMT",
+      "accept-ranges": "bytes"
+    },
+    "script_urls": [
+      "http://127.0.0.1:18085/assets/js/jquery-3.7.1.min.js"
+    ],
+    "dom_markers": [
+      "title=Control page",
+      "h3=Control page"
+    ],
+    "cookie_names": [],
+    "captured_at": "2026-10-15T17:12:01.949714+00:00",
+    "remote_ip": "127.0.0.1"
+  }
+}

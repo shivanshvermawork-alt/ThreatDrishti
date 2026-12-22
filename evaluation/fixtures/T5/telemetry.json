@@ -1,0 +1,24 @@
+{
+  "_fixture": {
+    "synthetic": true,
+    "note": "synthetic fixture: hand-built in the real response format for the benchmark target; not recorded from any live system. Replace with `python -m app.recon record <target>` output if you want real data."
+  },
+  "payload": {
+    "url": "http://t5.staging.example.test/",
+    "status_code": 200,
+    "headers": {
+      "server": "nginx",
+      "content-type": "text/html",
+      "accept-ranges": "bytes"
+    },
+    "script_urls": [
+      "http://t5.staging.example.test/assets/js/jquery-3.7.1.min.js"
+    ],
+    "dom_markers": [
+      "title=Control page"
+    ],
+    "cookie_names": [],
+    "remote_ip": "10.20.0.15",
+    "captured_at": "2026-10-14T09:30:00+00:00"
+  }
+}

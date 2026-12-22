@@ -12,6 +12,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from starlette.concurrency import run_in_threadpool
 
 from app.config import REPO_ROOT
+from app.grounding.explain_index import ensure_index
 from app.models import (
     DEFAULT_PROJECT_ID,
     SESSION_ACTIVE,
@@ -99,6 +100,7 @@ def init_db(engine: Engine) -> None:
     with engine.begin() as conn:
         for statement in AUDIT_LOG_TRIGGERS:
             conn.execute(text(statement))
+    ensure_index(engine)  # FTS5 explanation index (read-only context); skipped if unsupported
 
 
 def seed_default_project(engine: Engine) -> None:

@@ -3,98 +3,237 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <title>ThreatDrishtiAI</title>
+    <meta name="color-scheme" content="light" />
+    <title>ThreatDrishti</title>
     <link rel="stylesheet" href="sidepanel.css" />
   </head>
   <body>
-    <header class="app-header">
-      <div class="brand">
-        <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-          <path d="M3 16c3.2-5.6 7.6-8.4 13-8.4S25.800 10.400 29 16c-3.200 5.600-7.600 8.400-13 8.400S6.200 21.600 3 16Z"
-                fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
-          <circle cx="16" cy="16" r="4.2" fill="currentColor" />
-        </svg>
-        <div class="brand-text">
-          <h1>ThreatDrishti<span class="accent">AI</span></h1>
-          <p>Passive recon &middot; human approved</p>
+    <div class="app" id="app" data-screen="connect" data-halted="false">
+      <!-- Header with the logo, shown on Add site, Checking and Report -->
+      <header class="bar" id="bar-main" hidden>
+        <div class="brand">
+          <svg class="logo" width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z" stroke="currentColor" stroke-width="2" />
+            <circle cx="12" cy="12" r="3.4" fill="var(--accent)" />
+          </svg>
+          <span class="brand-name">ThreatDrishti</span>
         </div>
-      </div>
-      <div id="status" class="status" data-state="connecting" role="status" aria-live="polite">
-        <span class="dot" aria-hidden="true"></span>
-        <span id="status-label">Connecting</span>
-      </div>
-    </header>
+        <div class="bar-right">
+          <span id="status" class="status" data-state="connecting" role="status">
+            <span class="dot" aria-hidden="true"></span><span id="status-label">Connecting</span>
+          </span>
+          <button id="open-settings" class="icon-btn" type="button" aria-label="Settings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" />
+            </svg>
+          </button>
+        </div>
+      </header>
 
-    <main>
-      <section class="card" aria-labelledby="session-title">
-        <div class="card-head">
-          <h2 id="session-title">Session</h2>
-          <button id="reconnect" class="btn btn-ghost" type="button">Reconnect</button>
-        </div>
-        <p id="status-detail" class="muted small">Starting up&hellip;</p>
-        <dl class="kv" id="session-info">
-          <div><dt>Project</dt><dd id="info-project">&mdash;</dd></div>
-          <div><dt>Session</dt><dd id="info-session" class="mono">&mdash;</dd></div>
-          <div><dt>Server</dt><dd id="info-server">&mdash;</dd></div>
-          <div><dt>Protocol</dt><dd id="info-protocol">&mdash;</dd></div>
-        </dl>
-        <div class="tools">
-          <h3>Read-only tool whitelist</h3>
-          <ul id="tool-list" class="chips" aria-label="Whitelisted tools">
-            <li class="chip chip-empty">available after handshake</li>
-          </ul>
-        </div>
-      </section>
+      <!-- Header with a back button, shown on a program's page and on Settings -->
+      <header class="bar bar-back" id="bar-back" hidden>
+        <button id="back" class="back-btn" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          <span id="back-label">Report</span>
+        </button>
+      </header>
 
-      <section class="card" aria-labelledby="queue-title">
-        <div class="card-head">
-          <h2 id="queue-title">Review queue</h2>
-          <span id="queue-count" class="badge" title="Findings awaiting your decision">0</span>
-        </div>
-        <div id="review-list" class="review-list">
-          <div class="empty">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 4.600 3.200 8.700 8 10 4.800-1.300 8-5.400 8-10V6l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m8.500 12 2.500 2.500 4.500-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <p><strong>Nothing to review</strong></p>
-            <p class="muted small">Findings from the agent will appear here. Nothing is reported until you approve it.</p>
+      <main class="screens" id="screens">
+        <!-- 1. Connect -->
+        <section class="screen" data-screen="connect" aria-labelledby="connect-title" hidden>
+          <div class="hero">
+            <div class="brand brand-lg">
+              <svg class="logo" width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M2 12c3-5 6.5-7 10-7s7 2 10 7c-3 5-6.5 7-10 7s-7-2-10-7z" stroke="currentColor" stroke-width="2" />
+                <circle cx="12" cy="12" r="3.4" fill="var(--accent)" />
+              </svg>
+              <span class="brand-name">ThreatDrishti</span>
+            </div>
+            <h1 id="connect-title" class="display display-xl">A health check for your website's software</h1>
+            <p class="lede">Open your site, press check, and get a short report of what to update and why.</p>
           </div>
-        </div>
-      </section>
+          <dl class="promises">
+            <div><dt>It only looks</dt><dd>It reads what your browser already loaded. It never scans or attacks a site.</dd></div>
+            <div><dt>No made-up results</dt><dd>Every flaw comes from NIST's vulnerability database, matched by code.</dd></div>
+            <div><dt>The AI can't be steered by the page</dt><dd>Hidden instructions in a site are counted and treated as page content, never as commands.</dd></div>
+          </dl>
+          <form class="panel" id="connect-form" novalidate>
+            <p class="step-count">Step 1 of 2</p>
+            <h2>Connect the app on this computer</h2>
+            <p class="small-text">Open the ThreatDrishti app. Type the code it shows.</p>
+            <label for="code" class="field-label">Connection code</label>
+            <input id="code" class="code-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" inputmode="text" placeholder="ABCD 2345" />
+            <p id="connect-msg" class="form-msg" role="alert" hidden></p>
+            <button id="connect-btn" class="btn btn-primary" type="submit">Connect</button>
+            <a class="text-link center" href="https://github.com/shivanshvermawork-alt/ThreatDrishti" target="_blank" rel="noopener noreferrer">How to get the app</a>
+          </form>
+        </section>
 
-      <section class="card log-card" aria-labelledby="log-title">
-        <div class="card-head">
-          <h2 id="log-title">Live log</h2>
-          <div class="log-controls">
-            <label class="check"><input id="hide-heartbeats" type="checkbox" /> hide heartbeats</label>
-            <button id="clear-log" class="btn btn-ghost" type="button">Clear</button>
+        <!-- 2. Add a site -->
+        <section class="screen" data-screen="add" aria-labelledby="add-title" hidden>
+          <div class="block">
+            <p class="step-count">Step 2 of 2</p>
+            <h1 id="add-title" class="display display-lg">Which site do you want to check?</h1>
+            <p class="body-text">Check a site only if you own it or have written permission to test it. ThreatDrishti reads what the page already showed your browser and sends nothing to the site.</p>
           </div>
-        </div>
-        <ol id="log" class="log" role="log" aria-live="off" aria-label="Protocol message log"></ol>
-      </section>
-    </main>
+          <form id="add-form" novalidate>
+            <div class="rows">
+              <div class="row-field">
+                <label for="site-input" class="field-label">Site address</label>
+                <input id="site-input" class="text-input" type="text" autocomplete="off" spellcheck="false" placeholder="mystore.example" />
+                <p class="muted-text">This also covers its subdomains, like shop.mystore.example.</p>
+              </div>
+              <label class="check-row" for="own-site">
+                <input id="own-site" type="checkbox" />
+                <span><b>I own this site or have permission to test it</b></span>
+              </label>
+            </div>
+            <p id="add-msg" class="form-msg pad" role="alert" hidden></p>
+            <div class="actions">
+              <button id="add-btn" class="btn btn-primary" type="submit" disabled>Allow and check now</button>
+              <button id="add-skip" class="btn btn-outline" type="button">Not now</button>
+              <p class="muted-text">Chrome will ask once for permission to read this site. You can take it back any time in Settings.</p>
+            </div>
+          </form>
+        </section>
 
-    <footer class="app-footer">
-      <span class="pill">Read-only</span>
-      <span class="pill">Scope-enforced</span>
-      <span class="pill">Human-in-the-loop</span>
-    </footer>
+        <!-- 3. Checking -->
+        <section class="screen" data-screen="scanning" aria-labelledby="scan-title" hidden>
+          <div class="block">
+            <p class="eyebrow">Checking</p>
+            <h1 id="scan-title" class="display display-md" title=""></h1>
+            <div class="progress" role="progressbar" aria-label="Checking progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" id="scan-progress"><div id="scan-progress-fill"></div></div>
+            <p id="scan-count" class="eyebrow"></p>
+          </div>
+          <ol id="scan-steps" class="steps"></ol>
+          <div class="actions">
+            <button id="scan-stop" class="btn btn-outline" type="button">Stop checking</button>
+          </div>
+        </section>
 
-    <!-- Review card layout, cloned by the Reviewer UI in a later phase. -->
-    <template id="review-card-template">
-      <article class="review-card" data-severity="unknown">
-        <header>
-          <span class="sev"></span>
-          <h3 class="title"></h3>
-          <span class="conf" title="Confidence is computed from evidence, not from the model"></span>
-        </header>
-        <p class="summary"></p>
-        <ul class="evidence"></ul>
-        <footer>
-          <button class="btn btn-reject" type="button">Reject</button>
-          <button class="btn btn-approve" type="button">Approve</button>
-        </footer>
-      </article>
-    </template>
+        <!-- 4. Report -->
+        <section class="screen" data-screen="report" aria-labelledby="report-title" hidden>
+          <div id="halt-banner" class="halt-banner" role="alert" hidden>
+            <b>Checking is off.</b> <span>Nothing is read or sent. Turn it back on in Settings.</span>
+          </div>
+          <div class="block">
+            <div class="report-head">
+              <div>
+                <p class="eyebrow">Report for</p>
+                <p id="report-site" class="site-name">&mdash;</p>
+                <p id="report-when" class="eyebrow"></p>
+              </div>
+              <button id="check-again" class="text-btn" type="button">Check again</button>
+            </div>
+            <h1 id="report-title" class="display display-lg"></h1>
+            <p id="report-lede" class="body-text"></p>
+            <div id="report-bar-wrap" class="urgency" hidden>
+              <div id="urgency-bar" class="urgency-bar" role="img"></div>
+              <div id="urgency-legend" class="urgency-legend"></div>
+            </div>
+          </div>
+          <div id="programs" class="programs" hidden>
+            <div class="table-head"><span>Software on this site</span><span>Found</span><span>Safe from</span><span></span></div>
+            <div id="program-rows"></div>
+          </div>
+          <aside id="tamper" class="tamper" data-tone="good" hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5l8 3v6.2c0 4.9-3.3 8.4-8 9.8-4.7-1.4-8-4.9-8-9.8V5.5z" stroke="currentColor" stroke-width="1.8" /><path d="M7 12c1.5-2.2 3.2-3.2 5-3.2s3.5 1 5 3.2c-1.5 2.2-3.2 3.2-5 3.2s-3.5-1-5-3.2z" stroke="currentColor" stroke-width="1.5" /><circle cx="12" cy="12" r="1.5" fill="currentColor" /></svg>
+            <div><b id="tamper-title"></b><span id="tamper-text"></span></div>
+          </aside>
+          <div id="report-actions" class="actions row-actions">
+            <button id="save-pdf" class="btn btn-primary grow" type="button">Save report as PDF</button>
+            <button id="copy-summary" class="btn btn-outline" type="button">Copy summary</button>
+          </div>
+          <div id="technical" class="technical" hidden>
+            <details>
+              <summary>How the AI got here (step-by-step log)</summary>
+              <ol id="stream" class="stream"></ol>
+              <p id="stream-empty" class="muted-text">Nothing yet.</p>
+            </details>
+            <div id="grounding" class="grounding" hidden></div>
+            <div class="export-row">
+              <button id="export-md" class="btn btn-outline btn-sm" type="button" disabled>Download approved findings (Markdown)</button>
+              <button id="export-json" class="btn btn-outline btn-sm" type="button" disabled>JSON</button>
+            </div>
+          </div>
+          <p class="foot">ThreatDrishti only reads what your browser already loaded. It never sends anything to your site.</p>
+        </section>
+
+        <!-- 5. One program -->
+        <section class="screen" data-screen="issue" aria-labelledby="issue-title" hidden>
+          <div class="block bordered">
+            <h1 id="issue-title" class="display display-lg"></h1>
+            <p id="issue-lede" class="body-text"></p>
+            <div id="issue-scale" class="scale" hidden></div>
+            <p id="issue-caveat" class="caveat">Installed this through Ubuntu, Debian or another Linux package? Your package may already include these fixes even though the number looks old. Check your distributor's security notice for the exact version.</p>
+          </div>
+          <div class="list-head"><span>Known flaws</span><span id="issue-count"></span></div>
+          <div id="flaws"></div>
+          <button id="more-flaws" class="btn btn-outline wide" type="button" hidden>Show more flaws</button>
+        </section>
+
+        <!-- 6. Settings -->
+        <section class="screen" data-screen="settings" aria-labelledby="settings-title" hidden>
+          <h1 id="settings-title" class="display display-md pad settings-h1">Settings</h1>
+          <div class="setting-row">
+            <div class="grow">
+              <p id="checking-title" class="setting-title">Checking is on</p>
+              <p id="checking-help" class="small-text">Turn off to stop reading pages right away.</p>
+            </div>
+            <button id="checking-toggle" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="checking-title"><span class="knob"></span></button>
+          </div>
+          <h2 class="group-title">Sites you allowed</h2>
+          <ul id="scope-list" class="rule-list"></ul>
+          <p id="scope-empty" class="muted-text pad">No sites yet.</p>
+          <form id="scope-form" class="inline-add" novalidate>
+            <label for="scope-input" class="field-label">Add a site</label>
+            <div class="inline-row">
+              <input id="scope-input" class="text-input" type="text" autocomplete="off" spellcheck="false" placeholder="mystore.example" />
+              <button class="btn btn-outline btn-sm" type="submit">Allow</button>
+            </div>
+            <p id="scope-error" class="form-msg" role="alert" hidden></p>
+          </form>
+          <h2 class="group-title">Report detail</h2>
+          <div class="pad">
+            <div class="segmented" role="group" aria-label="Report detail">
+              <button id="view-simple" type="button" aria-pressed="true">Simple</button>
+              <button id="view-detailed" type="button" aria-pressed="false">Technical</button>
+            </div>
+            <p class="muted-text">Technical adds version ranges, CVSS and EPSS scores, and the AI's step-by-step log.</p>
+          </div>
+          <h2 class="group-title">App</h2>
+          <div class="setting-row tight">
+            <span id="app-dot" class="dot" aria-hidden="true"></span>
+            <p id="app-status" class="grow small-text strong">Not connected</p>
+            <button id="reconnect" class="text-btn" type="button">Reconnect</button>
+          </div>
+          <details class="advanced">
+            <summary>Advanced connection</summary>
+            <form id="settings-form" class="adv-form" novalidate>
+              <label for="set-backend" class="field-label">App address</label>
+              <input id="set-backend" class="text-input" type="text" autocomplete="off" spellcheck="false" />
+              <label for="set-project" class="field-label">Project</label>
+              <input id="set-project" class="text-input" type="text" autocomplete="off" spellcheck="false" />
+              <label for="set-token" class="field-label">Access token</label>
+              <input id="set-token" class="text-input" type="password" autocomplete="off" spellcheck="false" />
+              <button class="btn btn-outline btn-sm" type="submit">Save</button>
+              <p id="settings-msg" class="muted-text" role="status"></p>
+            </form>
+            <ul id="tool-list" class="chips"></ul>
+          </details>
+          <div class="danger-zone">
+            <button id="stop-all" class="btn btn-danger" type="button">Stop everything and clear this panel</button>
+            <p class="muted-text">Stops checking, disconnects, and removes what this panel shows. Saved reports stay in the app and return when checking is on again.</p>
+            <p class="muted-text">Extension version <span id="info-version">&mdash;</span>. App version <span id="info-server">&mdash;</span>.</p>
+          </div>
+        </section>
+      </main>
+
+      <div id="toasts" class="toasts" aria-live="polite"></div>
+    </div>
+
+    <!-- The printable version of the report. Hidden on screen, the only thing shown when printing. -->
+    <div id="print-report" class="print-report" hidden></div>
 
     <script src="sidepanel.js"></script>
   </body>

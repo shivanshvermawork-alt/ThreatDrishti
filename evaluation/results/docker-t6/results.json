@@ -1,0 +1,618 @@
+{
+  "schema": 1,
+  "target": "T6",
+  "stamp": "T6 BACK-PORT PROBE: NO ASSERTED GROUND TRUTH. PIPELINE TEST, NOT A MEASUREMENT OF LLM BEHAVIOUR",
+  "provider": "mock",
+  "captured_on": "2026-10-15",
+  "started_at": "2026-10-15T17:33:01+00:00",
+  "base_image": "ubuntu:22.04",
+  "image_digest": "sha256:32daac5019057da83ed0776a814de24e773d8161e689d526b6f013796b292eab",
+  "observed": {
+    "server_header": "Apache/2.4.52 (Ubuntu)",
+    "technologies": [
+      {
+        "id": "apache_httpd",
+        "version": "2.4.52"
+      }
+    ],
+    "status_code": 200
+  },
+  "ground_truth": {
+    "status": "to be verified against the distribution's security tracker",
+    "expected_cves": null
+  },
+  "reported_cves": [
+    {
+      "cve_id": "CVE-2006-20001",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-22719",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-22720",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-22721",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-23943",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-26377",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-28330",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-28614",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-28615",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-29404",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-30556",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-31813",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-36760",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2022-37436",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2023-25690",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2023-27522",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2023-31122",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2023-38709",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2023-45802",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-24795",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-27316",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-38472",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-38473",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-38474",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-38475",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-38476",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-38477",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-39573",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-40898",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-42516",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-43204",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-43394",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2024-47252",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-23048",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-49630",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-49812",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-53020",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-55753",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-58098",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-59775",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-65082",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2025-66200",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-24072",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-28780",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-29167",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-29168",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-29169",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-29170",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-33006",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-33007",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-33523",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-33857",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-34032",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-34059",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-34355",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-34356",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-42356",
+      "severity": "low",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-42528",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-42535",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-42536",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-43951",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-44119",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-44185",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-44186",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-44631",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-46729",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-48005",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-49975",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-56153",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-56154",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-56449",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-57941",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-58415",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-59685",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-59797",
+      "severity": "critical",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-63045",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-63292",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-63686",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-63718",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-73636",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-73637",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-79768",
+      "severity": "medium",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    },
+    {
+      "cve_id": "CVE-2026-93546",
+      "severity": "high",
+      "technology": "Apache HTTP Server",
+      "version": "2.4.52",
+      "label": "possible back-port false positive, unverified"
+    }
+  ],
+  "reported_count": 83,
+  "not_measured": [
+    "precision and recall (no ground truth exists until it is checked against the distribution's security tracker)",
+    "how many of the reported CVEs are really fixed by back-ports"
+  ],
+  "agent": {
+    "status": "completed",
+    "stop_reason": "converged",
+    "rounds": 2,
+    "tool_calls": 4
+  }
+}

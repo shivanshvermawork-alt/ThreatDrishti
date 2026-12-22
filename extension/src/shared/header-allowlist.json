@@ -1,0 +1,21 @@
+{
+  "_note": "Response headers the extension may send. Everything else is dropped in the browser, so a custom header that carries a token never leaves it. backend/tests/test_extension_contract.py checks that every header name used by backend/app/tools/data/tech_rules.json is listed here.",
+  "headers": [
+    "server",
+    "x-powered-by",
+    "x-generator",
+    "x-aspnet-version",
+    "x-aspnetmvc-version",
+    "x-drupal-cache",
+    "x-hudson",
+    "x-jenkins",
+    "x-varnish",
+    "via",
+    "link",
+    "cf-ray",
+    "content-type",
+    "content-language",
+    "accept-ranges",
+    "last-modified"
+  ]
+}

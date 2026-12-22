@@ -1,0 +1,621 @@
+{
+  "target": "T3",
+  "surfaced": [
+    {
+      "cve_id": "CVE-2019-17569",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2020-11996",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2020-13934",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2020-13935",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2020-13943",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2020-17527",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2020-1935",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2020-1938",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2020-8022",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": true
+    },
+    {
+      "cve_id": "CVE-2020-9484",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-24122",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-25122",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-25329",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-30640",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-33037",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-41079",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-43980",
+      "severity": "low",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-29885",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-34305",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-42252",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-28708",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-41080",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-42795",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-44487",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-45648",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-46589",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-21733",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-23672",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-24549",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-34750",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-38286",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-50379",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-52316",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-54677",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-56337",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-24813",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-31651",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-46701",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-48988",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-48989",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-49124",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-49125",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-52434",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-52520",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-53506",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-55668",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-55752",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-61795",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-66614",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-24733",
+      "severity": "low",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-24880",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-25854",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-29146",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-34487",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-41284",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-41293",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-42498",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-43512",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-43513",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-43514",
+      "severity": "low",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-43515",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-50229",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-53404",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-55276",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-55955",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-55956",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-55957",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-59083",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-59084",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-65182",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-65905",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-65927",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-66422",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-68525",
+      "severity": "critical",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-68569",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-68763",
+      "severity": "high",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-73180",
+      "severity": "medium",
+      "confidence": 0.8,
+      "technology": "Apache Tomcat",
+      "version": "9.0.30",
+      "conditional": false
+    }
+  ]
+}

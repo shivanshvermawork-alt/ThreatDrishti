@@ -1,0 +1,20 @@
+{
+  "url": "http://t1.staging.example.test:8080/index.html",
+  "headers": {
+    "server": "Apache/2.4.49 (Unix)",
+    "content-type": "text/html; charset=UTF-8"
+  },
+  "script_urls": [
+    "https://code.jquery.com/jquery-3.4.1.min.js"
+  ],
+  "dom_markers": [
+    "title=It works!",
+    "global:jQuery.fn.jquery=3.4.1"
+  ],
+  "cookie_names": [
+    "JSESSIONID"
+  ],
+  "captured_at": "2026-10-14T09:30:00.000Z",
+  "status_code": 200,
+  "remote_ip": "10.20.0.11"
+}

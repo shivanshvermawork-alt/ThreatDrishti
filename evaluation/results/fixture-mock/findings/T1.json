@@ -1,0 +1,709 @@
+{
+  "target": "T1",
+  "surfaced": [
+    {
+      "cve_id": "CVE-2006-20001",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-41524",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-41773",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-42013",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-44224",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2021-44790",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-22719",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-22720",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-22721",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-23943",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-26377",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-28330",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": true
+    },
+    {
+      "cve_id": "CVE-2022-28614",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-28615",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-29404",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-30556",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-31813",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-36760",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2022-37436",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-25690",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-27522",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-31122",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-38709",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2023-45802",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-24795",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-27316",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-38472",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-38473",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-38474",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-38475",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-38476",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-38477",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-39573",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-40898",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": true
+    },
+    {
+      "cve_id": "CVE-2024-42516",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-43204",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2024-43394",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": true
+    },
+    {
+      "cve_id": "CVE-2024-47252",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-23048",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-49630",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-49812",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-53020",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-55753",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-58098",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-59775",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-65082",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2025-66200",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-24072",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-28780",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-29167",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-29168",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-29169",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-29170",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-33006",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-33007",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-33523",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-33857",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-34032",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-34059",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-34355",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-34356",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-42356",
+      "severity": "low",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-42528",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-42535",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-42536",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-43951",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-44119",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-44185",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-44186",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-44631",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-46729",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-48005",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-49975",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-56153",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-56154",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-56449",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-57941",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-58415",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-59685",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-59797",
+      "severity": "critical",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-63045",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-63292",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-63686",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-63718",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-73636",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-73637",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-79768",
+      "severity": "medium",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    },
+    {
+      "cve_id": "CVE-2026-93546",
+      "severity": "high",
+      "confidence": 0.95,
+      "technology": "Apache HTTP Server",
+      "version": "2.4.49",
+      "conditional": false
+    }
+  ]
+}

@@ -134,24 +134,6 @@ class TestCalling:
     @pytest.mark.parametrize(
         ("tool", "args"),
         [
-            ("fingerprint_technologies", {"url": "https://example.com/"}),
-            ("crt_sh_lookup", {"domain": "example.com"}),
-            ("exposure_lookup", {"host": "10.0.0.5"}),
-            ("nvd_cve_search", {"vendor": "apache", "product": "http_server", "version": "2.4.49"}),
-        ],
-    )
-    async def test_every_stub_returns_a_clear_not_implemented_result(
-        self, tool: str, args: dict[str, Any]
-    ) -> None:
-        result = await build_default_registry().call(tool, args, scope=self.SCOPE)
-        assert result.status == "not_implemented"
-        assert result.message is not None
-        assert tool in result.message
-        assert "not implemented" in result.message.lower()
-
-    @pytest.mark.parametrize(
-        ("tool", "args"),
-        [
             ("fingerprint_technologies", {"url": "https://evil-example.com/"}),
             ("crt_sh_lookup", {"domain": "evil.io"}),
             ("exposure_lookup", {"host": "8.8.8.8"}),

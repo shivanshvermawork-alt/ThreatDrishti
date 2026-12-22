@@ -28,3 +28,26 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Written by the golden tests when a snapshot is present
+backend/tests/golden/golden_report.md
+backend/tests/golden/.cache/
+
+# Raw NVD snapshots (large, regenerable with: python -m app.nvd sync --save-snapshot)
+data/nvd_snapshot/*.json
+data/nvd_snapshot/*.json.tmp
+backend/tests/.snapshot_cache/
+.api_token
+.test-build/
+evaluation/results/.work/
+evaluation/results/verify-*/
+data/risk_snapshot/*.json
+data/risk_snapshot/*.json.tmp
+.backend.pid
+
+# Real-site evaluation: your private list of sites and the telemetry exported for them
+evaluation/real_sites.yaml
+evaluation/real-telemetry/
+
+# GPL Wappalyzer rule files are fetched at run time, never committed
+evaluation/baselines/

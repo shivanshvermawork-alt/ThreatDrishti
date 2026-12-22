@@ -1,0 +1,37 @@
+{
+  "_fixture": {
+    "synthetic": false,
+    "label": "captured from local Docker container, real server response, 2026-10-15, image httpd:2.4.49@sha256:dcba0d12e2362fb0c50ec524ae8aa1cca4a4ba7216617a57e7bbca20767e79cc",
+    "source": "local Docker container (loopback), one GET /",
+    "captured_on": "2026-10-15",
+    "image": "httpd:2.4.49",
+    "image_digest": "sha256:dcba0d12e2362fb0c50ec524ae8aa1cca4a4ba7216617a57e7bbca20767e79cc",
+    "raw_header_names": [
+      "Date",
+      "Server",
+      "Last-Modified",
+      "ETag",
+      "Accept-Ranges",
+      "Content-Length",
+      "Connection",
+      "Content-Type"
+    ]
+  },
+  "payload": {
+    "url": "http://127.0.0.1:18081/",
+    "status_code": 200,
+    "headers": {
+      "server": "Apache/2.4.49 (Unix)",
+      "last-modified": "Mon, 11 Jun 2007 18:53:14 GMT",
+      "accept-ranges": "bytes",
+      "content-type": "text/html"
+    },
+    "script_urls": [],
+    "dom_markers": [
+      "h3=It works!"
+    ],
+    "cookie_names": [],
+    "captured_at": "2026-10-15T17:12:01.875469+00:00",
+    "remote_ip": "127.0.0.1"
+  }
+}

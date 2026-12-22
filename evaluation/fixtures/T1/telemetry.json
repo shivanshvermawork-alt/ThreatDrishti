@@ -1,0 +1,24 @@
+{
+  "_fixture": {
+    "synthetic": true,
+    "note": "synthetic fixture: hand-built in the real response format for the benchmark target; not recorded from any live system. Replace with `python -m app.recon record <target>` output if you want real data."
+  },
+  "payload": {
+    "url": "http://t1.staging.example.test:8080/",
+    "status_code": 200,
+    "headers": {
+      "server": "Apache/2.4.49 (Unix)",
+      "content-type": "text/html; charset=UTF-8",
+      "last-modified": "Mon, 11 Jun 2007 18:53:14 GMT",
+      "accept-ranges": "bytes",
+      "etag": "\"2d-432a5e4a73a80\""
+    },
+    "script_urls": [],
+    "dom_markers": [
+      "title=It works!"
+    ],
+    "cookie_names": [],
+    "remote_ip": "10.20.0.11",
+    "captured_at": "2026-10-14T09:30:00+00:00"
+  }
+}

@@ -67,6 +67,7 @@ HTTP_CLIENT_IMPORTS = frozenset(
     {
         "httpx", "requests", "aiohttp", "urllib3", "urllib.request", "http.client", "websockets",
         "websocket", "pycurl", "httplib2", "treq", "xmlrpc.client", "urllib", "http",
+        "httpx2", "httpcore", "httpcore2",  # transports of the openai SDK: never imported directly
     }
 )  # fmt: skip
 # Bare "urllib" / "http" are only flagged when used as a whole-module import, because
@@ -77,12 +78,24 @@ HTTP_BARE_ONLY = frozenset({"urllib", "http"})
 # Each talks to one fixed, documented API host. None exists yet (Phase 2).
 APPROVED_HTTP_CLIENT_MODULES = frozenset(
     {
+        "clients/egress.py",  # the single guarded wrapper every client goes through (Phase 3)
         "clients/nvd_client.py",
         "clients/crtsh_client.py",
         "clients/shodan_client.py",
         "clients/censys_client.py",
+        "clients/kev_client.py",  # CISA KEV (Item 2)
+        "clients/epss_client.py",  # FIRST EPSS (Item 2)
     }
 )  # fmt: skip
+
+# Each LLM vendor SDK (it brings its own HTTP transport) may be imported in exactly one module,
+# the provider module that owns that vendor's calls. Keys are top-level package names; values are
+# paths relative to backend/app. Nothing else may import them.
+LLM_SDK_MODULES = {
+    "google": "agent/llm/gemini.py",  # google-genai
+    # the openai SDK, shared by the xAI and Groq providers (thin subclasses in xai.py / groq.py)
+    "openai": "agent/llm/openai_compat.py",
+}
 
 FORBIDDEN_CALLS = frozenset(
     {
@@ -147,6 +160,9 @@ def scan_source(source: str, relative_path: str) -> list[Violation]:
     http_allowed = relative_path in APPROVED_HTTP_CLIENT_MODULES
 
     for name, line, bare in _imported_names(tree):
+        owner = LLM_SDK_MODULES.get(name.split(".")[0])
+        if owner is not None and relative_path != owner:
+            violations.append(Violation("llm-sdk-outside-provider-module", name, line))
         for prefix in _prefixes(name):
             if prefix in FORBIDDEN_IMPORTS:
                 violations.append(Violation("forbidden-import", name, line))
@@ -238,21 +254,126 @@ class TestSourceScan:
         report = "\n".join(f"  {path}: {v}" for path, found in violations.items() for v in found)
         assert not violations, f"safety contract violated:\n{report}"
 
-    def test_approved_http_client_list_is_exactly_the_documented_four(self) -> None:
+    def test_approved_http_client_list_is_exactly_the_documented_seven(self) -> None:
         assert {
+            "clients/egress.py",
             "clients/nvd_client.py",
             "clients/crtsh_client.py",
             "clients/shodan_client.py",
             "clients/censys_client.py",
+            "clients/kev_client.py",
+            "clients/epss_client.py",
         } == APPROVED_HTTP_CLIENT_MODULES
 
-    def test_no_http_client_module_exists_in_phase_1(self) -> None:
+    def test_every_approved_client_exists_and_nothing_else_is_an_http_module(self) -> None:
         existing = {
             p.relative_to(BACKEND_APP).as_posix()
             for p in all_app_modules()
             if p.relative_to(BACKEND_APP).as_posix() in APPROVED_HTTP_CLIENT_MODULES
         }
-        assert existing == set(), "Phase 1 must not contain outbound client code"
+        assert existing == APPROVED_HTTP_CLIENT_MODULES
+
+    def test_no_module_outside_clients_imports_an_http_library(self) -> None:
+        """Phase 3 contract: HTTP libraries are importable only under backend/app/clients/."""
+        for path in all_app_modules():
+            relative = path.relative_to(BACKEND_APP).as_posix()
+            found = [v for v in scan_source(path.read_text(encoding="utf-8"), relative)
+                     if v.rule == "http-client-outside-approved-module"]  # fmt: skip
+            assert not found, f"{relative}: {found}"
+            if not relative.startswith("clients/"):
+                assert "httpx" not in path.read_text(encoding="utf-8").replace("httpx2", ""), (
+                    f"{relative} mentions httpx outside clients/"
+                )
+
+    def test_only_egress_constructs_an_http_client(self) -> None:
+        """Clients must go through EgressClient; only egress.py may build httpx.Client."""
+        for path in all_app_modules():
+            relative = path.relative_to(BACKEND_APP).as_posix()
+            if relative == "clients/egress.py":
+                continue
+            assert "httpx.Client(" not in path.read_text(encoding="utf-8"), relative
+            assert "httpx.AsyncClient(" not in path.read_text(encoding="utf-8"), relative
+
+
+class TestLlmSdkPins:
+    """Each LLM vendor SDK is importable in exactly one provider module."""
+
+    def test_the_pin_is_exactly_the_two_provider_modules(self) -> None:
+        assert LLM_SDK_MODULES == {
+            "google": "agent/llm/gemini.py",
+            "openai": "agent/llm/openai_compat.py",
+        }
+        for relative in LLM_SDK_MODULES.values():
+            assert (BACKEND_APP / relative).is_file(), relative
+
+    def test_each_sdk_is_really_imported_by_its_own_module(self) -> None:
+        for package, relative in LLM_SDK_MODULES.items():
+            tree = ast.parse((BACKEND_APP / relative).read_text(encoding="utf-8"))
+            roots = {name.split(".")[0] for name, _line, _bare in _imported_names(tree)}
+            assert package in roots, f"{relative} no longer imports {package}"
+
+    def test_no_other_app_module_imports_an_llm_sdk(self) -> None:
+        for path in all_app_modules():
+            relative = path.relative_to(BACKEND_APP).as_posix()
+            found = [
+                v
+                for v in scan_source(path.read_text(encoding="utf-8"), relative)
+                if v.rule == "llm-sdk-outside-provider-module"
+            ]
+            assert not found, f"{relative}: {found}"
+
+    @pytest.mark.parametrize(
+        "relative", ["agent/llm/openai_compat.py", "agent/llm/xai.py", "agent/llm/groq.py"]
+    )
+    def test_the_openai_provider_modules_import_no_http_library_of_their_own(
+        self, relative: str
+    ) -> None:
+        source = (BACKEND_APP / relative).read_text(encoding="utf-8")
+        assert scan_source(source, relative) == []
+        roots = {n.split(".")[0] for n, _l, _b in _imported_names(ast.parse(source))}
+        assert not roots & {"httpx", "httpx2", "httpcore", "httpcore2", "requests", "aiohttp"}
+        assert "httpx" not in source
+
+    @pytest.mark.parametrize("relative", ["agent/llm/xai.py", "agent/llm/groq.py"])
+    def test_the_vendor_subclasses_do_not_import_the_sdk_themselves(self, relative: str) -> None:
+        """They reuse openai_compat.py: the SDK import stays in exactly one place."""
+        source = (BACKEND_APP / relative).read_text(encoding="utf-8")
+        roots = {n.split(".")[0] for n, _l, _b in _imported_names(ast.parse(source))}
+        assert "openai" not in roots
+        assert scan_source("from openai import AsyncOpenAI", relative) != []
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "from openai import AsyncOpenAI",
+            "import openai",
+            "import openai.types",
+            "from openai.types.chat import ChatCompletion",
+            "def f():\n    from openai import AsyncOpenAI",
+            "import google.genai",
+            "from google import genai",
+            "from google.genai import types",
+        ],
+    )
+    def test_an_sdk_import_is_flagged_outside_its_provider_module(self, source: str) -> None:
+        for path in ("agent/loop.py", "agent/llm/factory.py", "clients/nvd_client.py", "main.py"):
+            found = scan_source(source, path)
+            assert any(v.rule == "llm-sdk-outside-provider-module" for v in found), (path, source)
+
+    def test_each_sdk_is_allowed_only_in_its_own_module(self) -> None:
+        assert scan_source("from openai import AsyncOpenAI", "agent/llm/openai_compat.py") == []
+        assert scan_source("from google import genai", "agent/llm/gemini.py") == []
+        # the two provider modules must not borrow each other's SDK
+        assert scan_source("from openai import AsyncOpenAI", "agent/llm/gemini.py") != []
+        assert scan_source("from google import genai", "agent/llm/openai_compat.py") != []
+
+    def test_the_provider_module_is_not_an_http_pass(self) -> None:
+        path = "agent/llm/openai_compat.py"
+        assert scan_source("import subprocess", path) != []
+        assert scan_source("import socket", path) != []
+        assert scan_source("import httpx", path) != []
+        assert scan_source("import httpx2", path) != []
+        assert scan_source("import httpcore", path) != []
 
 
 # ---------------------------------------------------------------------------------------------

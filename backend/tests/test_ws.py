@@ -434,14 +434,12 @@ class TestInvalidInput:
                 peer.ws.receive_text()
             assert info.value.code == 1009
 
-    def test_review_decision_is_validated_then_reported_as_not_implemented(
-        self, client: TestClient
-    ) -> None:
+    def test_review_decision_is_validated_then_looked_up(self, client: TestClient) -> None:
         with connected(client) as peer:
             peer.send("review_decision", {"finding_id": "f1", "decision": "maybe"})
             assert peer.recv()["payload"]["code"] == "invalid_payload"
             peer.send("review_decision", {"finding_id": "f1", "decision": "approve"})
-            assert peer.recv()["payload"]["code"] == "not_implemented"
+            assert peer.recv()["payload"]["code"] == "unknown_finding"
 
     def test_protocol_errors_are_audited_without_content(self, client: TestClient) -> None:
         with connected(client) as peer:

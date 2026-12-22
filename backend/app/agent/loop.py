@@ -30,6 +30,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import anyio
 from sqlalchemy import Engine
@@ -53,6 +54,7 @@ from app.agent.llm.base import (
     LLMRequest,
     parse_step,
 )
+from app.agent.output_guard import GuardOutcome, guard_text, make_context
 from app.agent.prompts import EXPLAIN_NOTE, build_system, dump
 from app.agent.sanitizer import fence, prepare_untrusted
 from app.agent.state import ExposureView, NvdResult, RunState, Tech
@@ -126,6 +128,7 @@ class AgentRunResult:
     completeness: list[dict[str, Any]] = field(default_factory=list)
     incomplete: bool = False
     injection_flags: int = 0
+    guard_removals: int = 0
     tool_calls: int = 0
     error: str | None = None
 
@@ -221,6 +224,7 @@ class AgentLoop:
         self._calls_total = 0
         self._llm_texts: list[str] = []
         self._flag_count = 0
+        self._guard_removals = 0
         self._system = build_system(self.registry.describe())
 
     # ------------------------------------------------------------------ plumbing
@@ -333,6 +337,7 @@ class AgentLoop:
             )
         result.tool_calls = self._calls_total
         result.injection_flags = self._flag_count
+        result.guard_removals = self._guard_removals
         result.technologies = [
             {"id": t.id, "name": t.name, "version": t.version, "confidence": t.confidence}
             for t in self.state.technologies
@@ -349,6 +354,8 @@ class AgentLoop:
                 "tool_calls": self._calls_total,
                 "findings": len(result.findings),
                 "rejected_candidates": len(result.rejected),
+                "injection_flags": self._flag_count,
+                "guard_removals": self._guard_removals,
                 "unresolved": result.unresolved,
                 "incomplete": result.incomplete,
                 "completeness": result.completeness,
@@ -541,10 +548,40 @@ class AgentLoop:
     def _verified_ids(self) -> set[str]:
         return {m["cve_id"] for r in self.state.nvd_results for m in r.matches}
 
+    def _guard_outcome(self, text: str) -> GuardOutcome:
+        """Run the output guard on text the reviewer will read (see ``output_guard.py``)."""
+        terms: list[str] = [*self._verified_ids()]
+        for tech in self.state.technologies:
+            terms.extend([tech.name, tech.id, tech.version or ""])
+            for vendor, product in tech.cpe_pairs:
+                terms.extend([vendor, product])
+        hosts = [*getattr(self.scope, "_domain_rules", ())]
+        url_host = urlsplit(str(self.raw_telemetry.get("url", ""))).hostname
+        if url_host:
+            hosts.append(url_host)
+        ctx = make_context(
+            system_prompt=self._system,
+            untrusted_text=json.dumps(self.raw_telemetry, ensure_ascii=False, default=str),
+            allowed_terms=terms,
+            allowed_hosts=hosts,
+        )
+        return guard_text(text, ctx)
+
+    async def _guarded(self, text: str, where: str, round_no: int | None = None) -> str:
+        outcome = self._guard_outcome(text)
+        if outcome.changed:
+            self._guard_removals += len(outcome.removed)
+            await self._audit(
+                "output_guard",
+                {"where": where, "round": round_no, "removed": sorted(set(outcome.removed))},
+            )
+        return outcome.text
+
     async def _publish_thought(self, round_no: int, text: str) -> str:
         cleaned = sanitize_telemetry(text)[:2000]
         self._llm_texts.append(cleaned)
         shown, removed = scrub_unverified_ids(cleaned, self._verified_ids())
+        shown = await self._guarded(shown, "thought", round_no)
         if removed:
             await self._audit(
                 "thought_scrubbed", {"round": round_no, "removed_cve_ids": sorted(set(removed))}
@@ -1004,6 +1041,7 @@ class AgentLoop:
             )
             if removed:
                 await self._audit("explanation_scrubbed", {"removed_cve_ids": sorted(set(removed))})
+            explanation_text = await self._guarded(explanation_text, "explanation")
         description = (
             f"{cve.description}\n\nWhy this was flagged: {fired.describe()}. A match means the "
             f"observed version lies in an affected range, not that the target is exploitable.\n\n"

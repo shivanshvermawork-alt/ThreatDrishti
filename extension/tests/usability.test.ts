@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
@@ -275,22 +275,45 @@ describe("accessibility basics of the panel page", () => {
     for (const match of html.matchAll(/<button\b([^>]*)>([^]*?)<\/button>/g)) {
       const attrs = match[1] ?? "";
       const text = (match[2] ?? "").replace(/<[^>]+>/g, "").trim();
-      assert.ok(text.length > 0 || /aria-label="[^"]+"/.test(attrs), `button without a name: ${attrs}`);
+      assert.ok(text.length > 0 || /aria-label(?:ledby)?="[^"]+"/.test(attrs), `button without a name: ${attrs}`);
     }
   });
 
-  it("uses native controls: no click handlers on divs, no positive tabindex, tabs have roles", () => {
+  it("uses native controls: no click handlers on divs, no positive tabindex, screens are labelled", () => {
     assert.doesNotMatch(html, /\sonclick=/i);
     assert.doesNotMatch(html, /tabindex="[1-9]/);
-    assert.match(html, /role="tablist"/);
-    for (const tab of html.matchAll(/class="tab"[^>]*>/g)) assert.match(tab[0], /role="tab"/);
+    assert.match(html, /<main\b/);
+    const screens = [...html.matchAll(/<section class="screen"([^>]*)>/g)];
+    assert.equal(screens.length, 6, "six screens: connect, add, scanning, report, issue, settings");
+    for (const [, attrs] of screens) assert.match(attrs ?? "", /aria-labelledby="[^"]+"/);
     const views = readFileSync(join(root, "src", "sidepanel", "views.ts"), "utf8");
     assert.doesNotMatch(views, /h\("div",\s*\{[^}]*on:\s*\{\s*click/);
   });
 
-  it("the kill switch and re-arm are real buttons", () => {
-    assert.match(html, /<button id="kill"/);
-    assert.match(html, /<button id="rearm"/);
+  it("the checking switch and the stop button are real buttons", () => {
+    assert.match(html, /<button id="checking-toggle"[^>]*role="switch"[^>]*aria-checked=/);
+    assert.match(html, /<button id="stop-all"/);
+  });
+
+  it("every screen has exactly one h1", () => {
+    for (const [, body] of html.matchAll(/<section class="screen"[^>]*>([\s\S]*?)<\/section>/g)) {
+      assert.equal([...(body ?? "").matchAll(/<h1\b/g)].length, 1);
+    }
+  });
+
+  it("loads only bundled fonts and has no inline styles or remote assets", () => {
+    assert.doesNotMatch(html, /\sstyle=/i);
+    assert.doesNotMatch(html + css, /fonts\.(googleapis|gstatic)\.com/);
+    for (const [, file] of css.matchAll(/url\("([^"]+\.woff2)"\)/g)) {
+      assert.ok(existsSync(join(root, "public", file as string)), `missing font file ${file}`);
+    }
+    assert.ok(existsSync(join(root, "public", "fonts", "Archivo-OFL.txt")), "the font licence ships with the font");
+  });
+
+  it("has a print stylesheet that shows only the report", () => {
+    assert.match(css, /@media print/);
+    assert.match(css, /\.app[^{]*\{[^}]*display:\s*none/);
+    assert.match(html, /id="print-report"/);
   });
 
   it("respects reduced motion", () => {
@@ -319,22 +342,24 @@ export function contrast(a: string, b: string): number {
 
 describe("colour contrast of the theme tokens (WCAG AA, 4.5:1 for text)", () => {
   const light = tokens(/:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? "");
-  const dark = tokens(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/.exec(css)?.[1] ?? "");
 
-  for (const [name, theme] of [["light", light], ["dark", dark]] as const) {
-    it(`${name}: readable text pairs`, () => {
-      assert.ok(Object.keys(theme).length > 15, "theme tokens were not parsed");
-      const pairs: Array<[string, string]> = [
-        ["text", "bg"], ["text", "surface"], ["text", "surface-2"],
-        ["muted", "bg"], ["muted", "surface"], ["muted", "surface-2"],
-        ["accent", "surface"], ["accent", "accent-soft"], ["accent-text", "accent"],
-        ["good", "surface"], ["good", "good-soft"], ["bad", "surface"], ["bad", "bad-soft"],
-        ["warn", "warn-soft"],
-      ];
-      for (const [fg, bg] of pairs) {
-        const ratio = contrast(theme[fg] as string, theme[bg] as string);
-        assert.ok(ratio >= 4.5, `${name}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1`);
-      }
-    });
-  }
+  it("the panel is light only and says so", () => {
+    assert.match(css, /color-scheme:\s*light/);
+    assert.doesNotMatch(css, /data-theme="dark"/);
+  });
+
+  it("readable text pairs", () => {
+    assert.ok(Object.keys(light).length > 15, "theme tokens were not parsed");
+    const pairs: Array<[string, string]> = [
+      ["text", "bg"], ["text", "surface-2"], ["text-2", "bg"], ["text-2", "surface-2"],
+      ["muted", "bg"], ["muted", "surface-2"],
+      ["accent", "bg"], ["accent", "accent-soft"], ["accent-text", "accent"], ["accent-text", "accent-hover"],
+      ["good", "good-soft"], ["bad", "bg"], ["bad", "bad-soft"], ["bad-text", "bad"],
+      ["warn", "bg"], ["warn", "warn-soft"], ["warn-text", "warn-soft"],
+    ];
+    for (const [fg, bg] of pairs) {
+      const ratio = contrast(light[fg] as string, light[bg] as string);
+      assert.ok(ratio >= 4.5, `${fg} on ${bg} is ${ratio.toFixed(2)}:1`);
+    }
+  });
 });

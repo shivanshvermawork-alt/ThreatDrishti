@@ -1,10 +1,8 @@
-// Side panel entry point: wires the connection, the kill switch, scope management and the views.
+// Side panel entry point: wires the connection, the kill switch, scope management and the six screens.
 
 import {
   PENDING_KEY,
-  THEME_KEY,
   VIEW_KEY,
-  WIZARD_KEY,
   loadScope,
   loadSettings,
   saveScope,
@@ -25,16 +23,18 @@ import {
   redeemPairing,
   type ExportFormat,
 } from "./api";
-import { safetyItems, shortcutAction, stepFocus, summaryStrip } from "./chrome-ui";
-import { errorKindForPairing, friendlyError, normalizeCode, wizardState, type ErrorKind } from "./wizard";
+import { errorKindForPairing, friendlyError, normalizeCode, type ErrorKind } from "./wizard";
 import { ReactStreamClient, type ConnectionStatus } from "./connection";
 import { byId, downloadBlob, toast } from "./dom";
-import type { StatusFilter } from "./grouping";
 import { groundingView } from "./grounding";
+import { buildReport, detectedFromStream, summaryText, type ProgramRow } from "./report";
+import { scanSteps, screenFor, tamperTile, type Screen } from "./screens";
 import {
+  IDLE_RUN,
   applyEnvelope,
   applyHalt,
   cardList,
+  hostFromUrl,
   initialState,
   markBusy,
   pushItem,
@@ -42,40 +42,37 @@ import {
   type AppState,
 } from "./store";
 import {
+  FLAWS_SHOWN_FIRST,
+  renderAddMessage,
+  renderChrome,
+  renderConnectMessage,
   renderGrounding,
-  renderHeader,
-  renderHelp,
-  renderMeter,
-  renderReview,
-  renderScope,
-  renderSkeleton,
+  renderIssue,
+  renderPrint,
+  renderReport,
+  renderScanning,
+  renderSettings,
   renderStream,
-  renderSummaryStrip,
-  renderWizard,
-  type ReviewUi,
   type ScopeView,
 } from "./views";
 
 const DECISION_TIMEOUT_MS = 8_000;
+/** After "Check again" the panel waits this long for the page to arrive before going back to the report. */
+const WAIT_FOR_PAGE_MS = 20_000;
 
 const killSwitch = new KillSwitch(chromeStateStore());
 let state: AppState = initialState();
 let settings: Settings;
 let backendCidrs: string[] = [];
-let hideSystem = false;
 let renderQueued = false;
 
-const reviewUi: ReviewUi = {
-  detail: false,
-  sort: "risk",
-  filter: "pending",
-  expanded: new Set(),
-  canDecide: false,
-};
-let wizardDismissed = false;
-let wizardNote: { text: string; tone: "bad" | "info" } | null = null;
-let loadingFindings = true;
-let currentTab = "live";
+let detail = false; // Technical report detail; false is Simple
+let override: "settings" | "issue" | null = null;
+let issueKey: string | null = null;
+let issueShown = FLAWS_SHOWN_FIRST;
+let skippedAdd = false;
+let waitingUntil = 0;
+let connectNote: { text: string; tone: "bad" | "info" } | null = null;
 let lastPending = -1;
 const scopeView: ScopeView = { rules: [], granted: {}, syncedAt: null, syncError: null };
 
@@ -83,92 +80,143 @@ const scopeView: ScopeView = { rules: [], granted: {}, syncedAt: null, syncError
 
 function setState(next: AppState): void {
   state = next;
-  reviewUi.canDecide = state.conn.status === "connected" && !state.halted.halted;
-  if (!renderQueued) {
-    renderQueued = true;
-    requestAnimationFrame(() => {
-      renderQueued = false;
-      render();
-    });
-  }
+  scheduleRender();
 }
 
-function wizardMessage(): { text: string; tone: "bad" | "info" } | null {
-  if (wizardNote) return wizardNote;
-  if (!settings) return null;
-  // no explicit message: explain the connection state in plain words while the connect step is open
-  if (!settings.apiToken) return { text: friendlyError("not_paired"), tone: "info" };
-  if (state.conn.status === "disconnected" && !state.session) {
-    return { text: friendlyError("backend_down"), tone: "bad" };
-  }
-  if (state.conn.status === "unauthorized") return { text: friendlyError("not_paired"), tone: "bad" };
-  return null;
+function scheduleRender(): void {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    render();
+  });
+}
+
+function canDecide(): boolean {
+  return state.conn.status === "connected" && !state.halted.halted;
+}
+
+function isWaiting(): boolean {
+  return Date.now() < waitingUntil;
+}
+
+function emptyReportText(): string {
+  if (state.halted.halted) return "Checking is off. Turn it on in Settings to check a site.";
+  if (!settings?.apiToken) return friendlyError("not_paired");
+  if (state.conn.status === "disconnected" && !state.session) return friendlyError("backend_down");
+  if (state.run.state === "finished") return "The check finished, but no software was recognised on this page.";
+  return "Nothing has been checked yet. Open one of your allowed sites in this browser, then press Check again.";
+}
+
+function baseScreen(hasFindings: boolean): Screen {
+  return screenFor({
+    paired: Boolean(settings?.apiToken),
+    scopeCount: scopeView.rules.length,
+    running: state.run.state === "running" || isWaiting(),
+    hasFindings,
+    skippedAdd,
+    override,
+  });
 }
 
 function render(): void {
-  renderHeader(state);
-  renderMeter(state);
-  renderStream(state, hideSystem, !reviewUi.detail);
-  renderReview(state, reviewUi, { onDecision });
   const cards = cardList(state);
+  const model = buildReport(cards, detectedFromStream(state.stream));
+  let screen = baseScreen(cards.length > 0);
+  const program = screen === "issue" ? model.programs.find((p) => p.key === issueKey && p.flaws > 0) : undefined;
+  if (screen === "issue" && !program) {
+    override = null; // the program is gone (every flaw marked not relevant, or a new run)
+    screen = baseScreen(cards.length > 0);
+  }
+  renderChrome(state, screen, screen === "settings" && !settings?.apiToken ? "Back" : "Report");
+
   const pending = cards.filter((c) => c.status === "pending").length;
-  const confidence = [...state.run.confidence].reverse().find((p) => p.value !== null)?.value ?? null;
-  renderSummaryStrip(
-    summaryStrip({
-      host: state.target,
-      round: state.run.round,
-      maxRounds: state.run.maxRounds,
-      confidence,
-      cards,
-      halted: state.halted.halted,
-    }),
-  );
-  const wizard = wizardState({
-    paired: Boolean(settings?.apiToken),
-    connected: state.conn.status === "connected",
-    scopeCount: scopeView.rules.length,
-    pageSeen: state.run.state !== "idle" || state.stream.some((item) => item.kind === "telemetry"),
-    cardCount: cards.length,
-    decidedCount: cards.filter((c) => c.status !== "pending").length,
-    dismissed: wizardDismissed,
-  });
-  const explain = wizard.current === "connect" || wizardNote ? wizardMessage() : null;
-  renderWizard(wizard, wizardHandlers, explain);
-  renderHelp(
-    safetyItems({
-      tools: state.session?.tools ?? [],
-      scopeCount: scopeView.rules.length,
-      pending,
-      halted: state.halted.halted,
-    }),
-  );
-  renderSkeleton(loadingFindings && cards.length === 0 && state.conn.status === "connected");
-  byId("view-simple").setAttribute("aria-pressed", String(!reviewUi.detail));
-  byId("view-detailed").setAttribute("aria-pressed", String(reviewUi.detail));
+  const approved = cards.filter((c) => c.status === "approved").length;
+  const finishedAt = lastCheckedAt(cards);
+  const site = siteOf(cards);
+  const tamper = state.run.state === "finished" ? tamperTile(state.run.injectionFlags, state.run.incomplete, state.run.guardRemovals) : null;
+
+  if (screen === "connect") renderConnectMessage(connectNote);
+  if (screen === "scanning") renderScanning(state, scanSteps(state));
+  if (screen === "report") {
+    renderReport(
+      model,
+      {
+        site,
+        finishedAt,
+        now: new Date(),
+        tamper,
+        halted: state.halted.halted,
+        emptyText: model.programs.length === 0 ? emptyReportText() : null,
+        detail,
+        approved,
+      },
+      openProgram,
+    );
+    if (detail) renderStream(state);
+  }
+  if (screen === "issue" && program) {
+    renderIssue(
+      program,
+      { detail, canDecide: canDecide(), busy: state.busy, shown: issueShown },
+      {
+        onDecision,
+        onShowAll: () => {
+          issueShown = Number.MAX_SAFE_INTEGER;
+          render();
+        },
+      },
+    );
+  }
+  if (screen === "settings") {
+    const connected = state.conn.status === "connected";
+    renderSettings(
+      state,
+      {
+        halted: state.halted.halted,
+        connected,
+        detail,
+        lastCheckedHost: site,
+        flawCount: model.flaws,
+        appText: state.halted.halted
+          ? "Checking is off"
+          : connected
+            ? "Connected on this computer"
+            : state.conn.status === "connecting"
+              ? "Connecting\u2026"
+              : "Not connected",
+      },
+      scopeView,
+      (rule) => void removeScopeRule(rule),
+      (rule) => void grantRule(rule),
+    );
+  }
   if (pending !== lastPending) {
     lastPending = pending;
     void chrome.storage.local.set({ [PENDING_KEY]: pending }).catch(() => undefined); // toolbar badge
   }
 }
 
-const wizardHandlers = {
-  onPair: (code: string) =>
-    void pairWithCode(code, (m) => {
-      wizardNote = m;
-      render();
-    }),
-  onAddScope: (site: string) =>
-    void addScopeRule(site, (text) => {
-      wizardNote = text ? { text: friendlyError("scope_refused", text), tone: "bad" } : null;
-      render();
-    }),
-  onOpenTab: (tab: string) => showTab(tab),
-  onDismiss: () => {
-    wizardDismissed = true;
-    void chrome.storage.local.set({ [WIZARD_KEY]: true }).catch(() => undefined);
-    render();
-  },
-};
+/** The site the report is about: the live target, or the host the saved findings were seen on. */
+function siteOf(cards: readonly ReviewCardPayload[]): string | null {
+  return state.target ?? cards.map((c) => hostFromUrl(c.target_url)).find((h): h is string => h !== null) ?? null;
+}
+
+/** When the report was made: this run's finish time, or the newest saved finding. */
+function lastCheckedAt(cards: readonly ReviewCardPayload[]): Date | null {
+  if (state.run.finishedAt) return new Date(state.run.finishedAt);
+  const stamps = cards.map((c) => c.created_at).filter((v): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v)));
+  if (stamps.length === 0) return null;
+  return new Date(stamps.sort().at(-1) as string);
+}
+
+function openProgram(program: ProgramRow): void {
+  override = "issue";
+  issueKey = program.key;
+  issueShown = FLAWS_SHOWN_FIRST;
+  render();
+  window.scrollTo({ top: 0 });
+}
 
 async function pairWithCode(
   raw: string,
@@ -176,17 +224,19 @@ async function pairWithCode(
 ): Promise<void> {
   const code = normalizeCode(raw);
   if (!code) {
-    report({ text: "A pairing code has 8 letters and digits, like ABCD-2345.", tone: "bad" });
+    report({ text: "A connection code has 8 letters and digits, like ABCD 2345.", tone: "bad" });
     return;
   }
-  report({ text: "Pairing...", tone: "info" });
+  report({ text: "Connecting\u2026", tone: "info" });
   try {
     const result = await redeemPairing(settings.backendUrl, code);
     settings = { ...settings, apiToken: result.token };
     await saveSettings(settings);
     fillSettings();
-    report({ text: "Paired. Connecting...", tone: "info" });
+    report(null);
+    skippedAdd = false;
     client.reconnectNow();
+    render();
   } catch (error) {
     const kind: ErrorKind =
       error instanceof PairError ? errorKindForPairing(error.status, error.reason) : "unknown";
@@ -248,7 +298,6 @@ async function showGrounding(): Promise<void> {
 }
 
 async function restoreFindings(): Promise<void> {
-  loadingFindings = true;
   try {
     const cards = await listFindings(settings);
     // Build on the state as it is NOW: messages arrived while the request was in flight.
@@ -258,7 +307,6 @@ async function restoreFindings(): Promise<void> {
   } catch (error) {
     note(`Could not load earlier findings: ${message(error)}`, "warn");
   } finally {
-    loadingFindings = false;
     setState(state);
   }
 }
@@ -362,7 +410,7 @@ async function refreshScopeView(): Promise<void> {
     }
   }
   scopeView.granted = granted;
-  renderScope(scopeView, (rule) => void removeScopeRule(rule), (rule) => void grantRule(rule));
+  render();
 }
 
 function showScopeError(text: string | null): void {
@@ -380,16 +428,18 @@ async function pushScopeToBackend(domains: string[]): Promise<string[]> {
   return accepted;
 }
 
+/** Allow a site: Chrome access first (it needs the click), then the backend. True when the site is in scope afterwards. */
 async function addScopeRule(
   input: string,
   report: (text: string | null) => void = showScopeError,
-): Promise<void> {
+): Promise<boolean> {
   report(null);
   const current = (await loadScope()).domains;
   const result = addRule(current, input);
   if (!result.ok) {
+    if (/already in scope/.test(result.error)) return true; // nothing to add, the site can be checked
     report(result.error);
-    return;
+    return false;
   }
   // chrome.permissions.request needs a user gesture, so it comes first, straight from the submit.
   const patterns = originPatternsFor([result.rule]);
@@ -398,24 +448,25 @@ async function addScopeRule(
     granted = await chrome.permissions.request({ origins: patterns });
   } catch (error) {
     report(`Chrome refused the access request: ${message(error)}`);
-    return;
+    return false;
   }
   if (!granted) {
-    report(`access to ${result.rule} was not granted, so it was not added.`);
-    return;
+    report(friendlyError("permission_denied"));
+    return false;
   }
+  let ok = false;
   try {
     await ensureBackendCidrs();
     await pushScopeToBackend(result.rules);
-    const scopeInput = document.getElementById("scope-input") as HTMLInputElement | null;
-    if (scopeInput) scopeInput.value = "";
-    toast(`${result.rule} added`, "good");
+    toast(`${result.rule} allowed`, "good");
+    ok = true;
   } catch (error) {
     scopeView.syncError = message(error);
-    report(`the backend did not accept it: ${message(error)}`);
+    report(friendlyError("scope_refused", message(error)));
     await releaseUnusedPermissions(patterns, current);
   }
   await refreshScopeView();
+  return ok;
 }
 
 async function removeScopeRule(rule: string): Promise<void> {
@@ -480,7 +531,7 @@ async function syncScopeFromBackend(): Promise<void> {
   await refreshScopeView();
 }
 
-// ---------------------------------------------------------------------- settings and theme
+// ---------------------------------------------------------------------- settings
 
 function fillSettings(): void {
   byId<HTMLInputElement>("set-backend").value = settings.backendUrl;
@@ -495,7 +546,7 @@ async function onSaveSettings(): Promise<void> {
     const parsed = new URL(backendUrl);
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("bad scheme");
   } catch {
-    out.textContent = "The backend URL must start with http:// or https://";
+    out.textContent = "The app address must start with http:// or https://";
     return;
   }
   settings = {
@@ -509,144 +560,140 @@ async function onSaveSettings(): Promise<void> {
   client.reconnectNow();
 }
 
-type ThemeChoice = "auto" | "light" | "dark";
-let theme: ThemeChoice = "auto";
+// ---------------------------------------------------------------------- report actions
 
-function applyTheme(): void {
-  if (theme === "auto") delete document.documentElement.dataset["theme"];
-  else document.documentElement.dataset["theme"] = theme;
-  byId("theme").title = `Theme: ${theme} (click to change)`;
-}
-
-async function cycleTheme(): Promise<void> {
-  theme = theme === "auto" ? "light" : theme === "light" ? "dark" : "auto";
-  applyTheme();
+/** Reload the tab the reader is looking at, so the capture runs again. Needs no extra permission. */
+async function recheckActiveTab(): Promise<void> {
+  if (state.halted.halted) {
+    toast("Checking is off. Turn it on in Settings first.", "bad");
+    return;
+  }
   try {
-    await chrome.storage.local.set({ [THEME_KEY]: theme });
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (tab?.id === undefined) throw new Error("no tab");
+    waitingUntil = Date.now() + WAIT_FOR_PAGE_MS;
+    setTimeout(scheduleRender, WAIT_FOR_PAGE_MS + 50);
+    await chrome.tabs.reload(tab.id);
+    scheduleRender();
   } catch {
-    // cosmetic only
+    waitingUntil = 0;
+    toast("Open the site in a tab, then press Check again.", "bad");
   }
 }
 
-// ---------------------------------------------------------------------- tabs and controls
+function reportParts(): { model: ReturnType<typeof buildReport>; pending: number } {
+  const cards = cardList(state);
+  return { model: buildReport(cards, detectedFromStream(state.stream)), pending: cards.filter((c) => c.status === "pending").length };
+}
 
-function showTab(name: string): void {
-  currentTab = name;
-  for (const tab of document.querySelectorAll<HTMLButtonElement>(".tab")) {
-    tab.setAttribute("aria-selected", String(tab.dataset["tab"] === name));
+async function onCopySummary(): Promise<void> {
+  const { model, pending } = reportParts();
+  const when = lastCheckedAt(cardList(state)) ?? new Date();
+  try {
+    await navigator.clipboard.writeText(summaryText(siteOf(cardList(state)), model, when, pending));
+    toast("Summary copied", "good");
+  } catch {
+    toast("Could not copy. Select the text in the report instead.", "bad");
   }
-  for (const view of document.querySelectorAll<HTMLElement>(".view")) {
-    view.hidden = view.dataset["view"] !== name;
-  }
-  if (name === "scope") void refreshScopeView();
+}
+
+function onSavePdf(): void {
+  const { model, pending } = reportParts();
+  const finishedAt = lastCheckedAt(cardList(state));
+  const tamper = state.run.state === "finished" ? tamperTile(state.run.injectionFlags, state.run.incomplete, state.run.guardRemovals) : null;
+  renderPrint(model, siteOf(cardList(state)), finishedAt, new Date(), tamper, pending);
+  window.print(); // the print stylesheet shows only this block; choose "Save as PDF" in the dialog
+}
+
+async function onStopAll(): Promise<void> {
+  await onKill();
+  setState({ ...state, cards: {}, cardOrder: [], stream: [], busy: [], target: null, run: { ...IDLE_RUN, confidence: [] } });
+  override = null;
+  toast("Stopped. This panel is cleared.", "good");
+}
+
+// ---------------------------------------------------------------------- controls
+
+function updateAddButton(): void {
+  const site = byId<HTMLInputElement>("site-input").value.trim();
+  byId<HTMLButtonElement>("add-btn").disabled = !(byId<HTMLInputElement>("own-site").checked && site.length > 0);
 }
 
 function wireControls(): void {
-  for (const tab of document.querySelectorAll<HTMLButtonElement>(".tab")) {
-    tab.addEventListener("click", () => showTab(tab.dataset["tab"] ?? "live"));
-  }
-  for (const button of document.querySelectorAll<HTMLButtonElement>(".seg-btn")) {
-    button.addEventListener("click", () => {
-      reviewUi.filter = (button.dataset["filter"] ?? "pending") as StatusFilter;
-      render();
+  byId("connect-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void pairWithCode(byId<HTMLInputElement>("code").value, (m) => {
+      connectNote = m;
+      renderConnectMessage(m);
     });
-  }
-  byId("sort-mode").addEventListener("change", (event) => {
-    reviewUi.sort = (event.target as HTMLSelectElement).value as ReviewUi["sort"];
+  });
+
+  byId("site-input").addEventListener("input", updateAddButton);
+  byId("own-site").addEventListener("change", updateAddButton);
+  byId("add-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (byId<HTMLButtonElement>("add-btn").disabled) return;
+    void (async () => {
+      const ok = await addScopeRule(byId<HTMLInputElement>("site-input").value, renderAddMessage);
+      if (ok) {
+        byId<HTMLInputElement>("site-input").value = "";
+        byId<HTMLInputElement>("own-site").checked = false;
+        updateAddButton();
+        await recheckActiveTab();
+        render();
+      }
+    })();
+  });
+  byId("add-skip").addEventListener("click", () => {
+    skippedAdd = true;
     render();
   });
-  for (const [id, detail] of [
-    ["view-simple", false],
-    ["view-detailed", true],
-  ] as const) {
-    byId(id).addEventListener("click", () => {
-      reviewUi.detail = detail;
-      void chrome.storage.local
-        .set({ [VIEW_KEY]: detail ? "detailed" : "simple" })
-        .catch(() => undefined);
-      render();
-    });
-  }
-  const pairInput = byId<HTMLInputElement>("pair-code");
-  const pairMsg = byId("pair-msg");
-  const settingsPair = (): void =>
-    void pairWithCode(pairInput.value, (m) => {
-      pairMsg.hidden = m === null;
-      pairMsg.textContent = m?.text ?? "";
-    });
-  byId("pair-btn").addEventListener("click", settingsPair);
-  pairInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") settingsPair();
+
+  byId("open-settings").addEventListener("click", () => {
+    override = "settings";
+    render();
+    window.scrollTo({ top: 0 });
   });
-  document.addEventListener("keydown", onKeydown);
-  byId("kill").addEventListener("click", () => void onKill());
-  byId("rearm").addEventListener("click", () => void onRearm());
-  byId("theme").addEventListener("click", () => void cycleTheme());
-  byId("reconnect").addEventListener("click", () => client.reconnectNow());
+  byId("back").addEventListener("click", () => {
+    override = null;
+    render();
+    window.scrollTo({ top: 0 });
+  });
+  byId("check-again").addEventListener("click", () => void recheckActiveTab());
+  byId("scan-stop").addEventListener("click", () => {
+    waitingUntil = 0;
+    void onKill();
+    toast("Checking stopped and turned off. Turn it back on in Settings.", "info");
+  });
+  byId("save-pdf").addEventListener("click", onSavePdf);
+  byId("copy-summary").addEventListener("click", () => void onCopySummary());
   byId("export-md").addEventListener("click", () => void onExport("markdown"));
   byId("export-json").addEventListener("click", () => void onExport("json"));
-  byId("clear-stream").addEventListener("click", () => setState({ ...state, stream: [] }));
-  byId<HTMLInputElement>("hide-system").addEventListener("change", (event) => {
-    hideSystem = (event.target as HTMLInputElement).checked;
-    render();
+
+  byId("checking-toggle").addEventListener("click", () => void (killSwitch.isHalted() ? onRearm() : onKill()));
+  byId("stop-all").addEventListener("click", () => void onStopAll());
+  byId("reconnect").addEventListener("click", () => {
+    client.reconnectNow();
+    toast("Reconnecting\u2026", "info");
   });
+  for (const [id, technical] of [["view-simple", false], ["view-detailed", true]] as const) {
+    byId(id).addEventListener("click", () => {
+      detail = technical;
+      void chrome.storage.local.set({ [VIEW_KEY]: technical ? "detailed" : "simple" }).catch(() => undefined);
+      render();
+    });
+  }
   byId("scope-form").addEventListener("submit", (event) => {
     event.preventDefault();
-    void addScopeRule(byId<HTMLInputElement>("scope-input").value);
+    void (async () => {
+      const input = byId<HTMLInputElement>("scope-input");
+      if (await addScopeRule(input.value)) input.value = "";
+    })();
   });
   byId("settings-form").addEventListener("submit", (event) => {
     event.preventDefault();
     void onSaveSettings();
   });
-}
-
-// ---------------------------------------------------------------------- keyboard
-
-let focusedIndex = -1;
-
-function reviewCardElements(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>("#review-groups .rcard")];
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  const target = event.target as HTMLElement | null;
-  const action = shortcutAction(
-    {
-      key: event.key,
-      ctrl: event.ctrlKey,
-      alt: event.altKey,
-      meta: event.metaKey,
-      repeat: event.repeat,
-      targetTag: target?.tagName ?? "",
-      editable: Boolean(target?.isContentEditable),
-    },
-    currentTab,
-  );
-  if (!action) return;
-  if (action === "help") {
-    showTab("help");
-    event.preventDefault();
-    return;
-  }
-  const cards = reviewCardElements();
-  const active = cards.indexOf(document.activeElement as HTMLElement);
-  if (action === "next" || action === "previous") {
-    focusedIndex = stepFocus(active >= 0 ? active : focusedIndex, cards.length, action === "next" ? 1 : -1);
-    const el = cards[focusedIndex];
-    if (el) {
-      el.focus();
-      el.scrollIntoView({ block: "nearest" });
-      event.preventDefault();
-    }
-    return;
-  }
-  // approve / reject act only on a card that has keyboard focus, one decision per key press
-  const el = active >= 0 ? cards[active] : undefined;
-  const card = el ? state.cards[el.dataset["finding"] ?? ""] : undefined;
-  if (card && card.status === "pending" && reviewUi.canDecide) {
-    onDecision(card, action);
-    event.preventDefault();
-  }
 }
 
 // ---------------------------------------------------------------------- helpers
@@ -668,17 +715,8 @@ function safeHost(url: string | undefined): string | null {
 async function main(): Promise<void> {
   wireControls();
   try {
-    const stored = await chrome.storage.local.get(THEME_KEY);
-    const value = stored[THEME_KEY];
-    theme = value === "light" || value === "dark" ? value : "auto";
-  } catch {
-    theme = "auto";
-  }
-  applyTheme();
-  try {
-    const stored = await chrome.storage.local.get([VIEW_KEY, WIZARD_KEY]);
-    reviewUi.detail = stored[VIEW_KEY] === "detailed";
-    wizardDismissed = stored[WIZARD_KEY] === true;
+    const stored = await chrome.storage.local.get(VIEW_KEY);
+    detail = stored[VIEW_KEY] === "detailed";
   } catch {
     // preferences are cosmetic
   }
@@ -687,14 +725,14 @@ async function main(): Promise<void> {
   fillSettings();
   const halt = await killSwitch.load();
   killSwitch.subscribe(onHaltChanged); // after load(): opening a halted panel is not a new halt
-  state = { ...state, halted: halt, conn: halt.halted ? { status: "halted", detail: "Kill switch pressed" } : state.conn };
+  state = { ...state, halted: halt, conn: halt.halted ? { status: "halted", detail: "Checking is off" } : state.conn };
   render();
   await refreshScopeView();
 
-  if (halt.halted) return; // stays halted until the user re-arms
+  if (halt.halted) return; // stays halted until the user turns checking back on
   if (!settings.apiToken) {
     setState({ ...state, conn: { status: "unauthorized", detail: friendlyError("not_paired") } });
-    return; // the Getting started card on the Live tab asks for the pairing code
+    return; // the Connect screen asks for the code
   }
   client.start();
 }

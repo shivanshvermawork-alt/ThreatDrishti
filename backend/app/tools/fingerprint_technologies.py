@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.recon.fingerprint import cpe_string, detect
+from app.recon.retire_js import detect_js_libraries
 from app.tools.registry import ToolInput, ToolOutput, ToolSpec
 
 NAME = "fingerprint_technologies"
@@ -57,8 +58,29 @@ class Technology(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class JsAdvisory(BaseModel):
+    severity: str
+    cves: list[str] = Field(default_factory=list)
+    summary: str = ""
+
+
+class JsLibrary(BaseModel):
+    """A JavaScript library read from a script URL, with Retire.js's advisories for that version.
+
+    These are hints from a third-party list, NOT verified findings: the CVE gate still decides
+    which CVE ids may be shown, and nothing here is checked against the NVD snapshot.
+    """
+
+    library: str
+    version: str
+    url: str
+    verified: bool = False
+    advisories: list[JsAdvisory] = Field(default_factory=list)
+
+
 class FingerprintOutput(ToolOutput):
     technologies: list[Technology] = Field(default_factory=list)
+    js_libraries: list[JsLibrary] = Field(default_factory=list)
 
 
 async def fingerprint_technologies(args: FingerprintInput) -> FingerprintOutput:
@@ -90,13 +112,28 @@ async def fingerprint_technologies(args: FingerprintInput) -> FingerprintOutput:
                 notes=detection.notes,
             )
         )
+    js_libraries = [
+        JsLibrary(
+            library=d.library,
+            version=d.version,
+            url=d.url,
+            advisories=[
+                JsAdvisory(severity=a.severity, cves=list(a.cves), summary=a.summary[:200])
+                for a in d.advisories[:20]
+            ],
+        )
+        for d in detect_js_libraries(args.script_urls)
+    ]
     return FingerprintOutput(
         status="ok",
         source=SOURCE,
         mode="local",
         fetched_at=datetime.now(UTC),
         technologies=technologies,
-        message=None if technologies else "No known technology was recognised in this telemetry.",
+        js_libraries=js_libraries,
+        message=None
+        if technologies or js_libraries
+        else "No known technology was recognised in this telemetry.",
     )
 
 

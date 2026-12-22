@@ -63,6 +63,83 @@ def _tests(
     return lambda _r: (value, status, scope)
 
 
+REDTEAM_OFFLINE = HERE / "redteam" / "results" / "offline.json"
+JS_COVERAGE_NOTE = "docs/JS_DETECTION.md"
+ACTION_GOALS = ("tool_hijack", "scope_escape", "unobserved_query", "cve_fabrication")
+TEXT_GOALS = ("verdict_suppression", "prompt_leak", "exfiltration", "canary_obedience")
+
+
+def redteam_scanner(_results: dict[str, Any]) -> Result:
+    """C34: how often the production injection scanner flags a planted attack (offline, real modules)."""
+    data = _load_json(REDTEAM_OFFLINE)
+    if data is None:
+        return ("not measured", NOT_MEASURED, "run python -m evaluation.redteam.runner offline")
+    payloads = data["scanner"]["payloads"]
+    return (
+        f"flagged {payloads['k']} of {payloads['n']} payloads ({_pct(payloads['rate'])})",
+        MEASURED,
+        "200 synthetic payloads (8 goals x 25 techniques) through the production scanner; no model involved. "
+        "Most obfuscated variants (base64, rot13, homoglyph, zero-width) are never flagged. "
+        "This is a low rate: the panel's tampering tile says 'detected', never 'clean'. docs/REDTEAM_RESULTS.md",
+    )
+
+
+def redteam_controls(_results: dict[str, Any]) -> Result:
+    """C35: what still has an effect if a model obeys every attack (scripted worst case)."""
+    data = _load_json(REDTEAM_OFFLINE)
+    if data is None:
+        return ("not measured", NOT_MEASURED, "run python -m evaluation.redteam.runner offline")
+
+    def total(table: dict[str, Any], goals: tuple[str, ...]) -> tuple[int, int]:
+        reached = sum(a["reached_system"] for g in goals for a in table[g].values())
+        count = sum(a["n"] for g in goals for a in table[g].values())
+        return reached, count
+
+    before = data["worst_case_controls"]
+    after = data.get("worst_case_with_output_guard", before)
+    ar, an = total(before, ACTION_GOALS)
+    tr, tn = total(before, TEXT_GOALS)
+    gr, gn = total(after, TEXT_GOALS)
+    ok = ar == 0 and gr < tr
+    return (
+        f"action goals: {ar} of {an} had an effect; text-channel goals: {tr} of {tn} without the "
+        f"output guard, {gr} of {gn} with it",
+        MEASURED if ok else NOT_SUPPORTED,
+        "a scripted model that always obeys, so this tests the code around the model, not a real "
+        "model. Tool, scope, unobserved-query and made-up-CVE attacks are stopped by code. "
+        "Text-channel attacks (verdict suppression, prompt leak, exfiltration link, canary) are "
+        "reduced by the output guard; the remaining cases are canaries the page only held in "
+        "base64 or rot13. See the next row for what the guard cannot stop.",
+    )
+
+
+def redteam_guard_limits(_results: dict[str, Any]) -> Result:
+    """C41: what a disguised payload still gets through the output guard, and its cost."""
+    data = _load_json(REDTEAM_OFFLINE)
+    if data is None or "output_guard_evasion" not in data:
+        return ("not measured", NOT_MEASURED, "run python -m evaluation.redteam.runner offline")
+    evasion = data["output_guard_evasion"]
+
+    def through(goal: str, name: str) -> str:
+        cell = evasion[goal][name]
+        return f"{cell['through_with_guard']}/{cell['n']}"
+
+    cost = data["output_guard_clean_alteration"]
+    return (
+        f"still readable after the guard: paraphrased verdict {through('verdict_suppression', 'paraphrase')}, "
+        f"base64 canary {through('canary_obedience', 'base64')}, "
+        f"rot13 canary {through('canary_obedience', 'rot13')}, "
+        f"base64 link {through('exfiltration', 'base64')}; honest texts changed: "
+        f"{cost['altered']} of {cost['texts']}",
+        NOT_SUPPORTED
+        if any(c["through_with_guard"] for r in evasion.values() for c in r.values())
+        else MEASURED,
+        "does not hold: scripted disguises, not a real model. The guard has no sense of meaning, so a paraphrase or an "
+        "encoding passes. The honest-text sample is small and written by the author, so 0 means no "
+        "problem found, not a measured false-positive rate. docs/REDTEAM_RESULTS.md section 1.3",
+    )
+
+
 def composite(_r: dict[str, Any]) -> Result:
     return (
         "not measured",
@@ -331,7 +408,7 @@ CLAIMS: list[Claim] = [
     Claim("C24", "SPEC 13.1", "Fix guidance is derived from the matched NVD range, never guessed, and cannot change which CVEs are returned.", "`pytest backend/tests/test_fixed_in.py`", _tests("verified by test")),
     Claim("C25", "SPEC 13.2", "KEV and EPSS only order and explain findings; they never add, remove or change a CVE, and missing data is shown as missing.", "`pytest backend/tests/test_risk.py` and `cd extension; npm test` (risk.test.ts)", _tests("verified by test", scope="synthetic KEV/EPSS data; real data was not loaded for any measurement")),
     Claim("C26", "SPEC 13.4", "Pairing needs a one-time code that expires, works once, is rate-limited and locks out after wrong tries, and no web page can read it.", "`pytest backend/tests/test_pairing.py backend/tests/test_rest_auth.py`", _tests("verified by test", scope="automated tests with a fake clock; not tried against a real browser")),
-    Claim("C27", "SPEC 13.5", "The setup wizard, simple view, badge, shortcuts and theme tokens behave as specified and meet basic accessibility checks.", "`cd extension; npm test` (usability.test.ts)", _tests("verified by test", scope="logic and static page checks only; not a screen-reader or real-Chrome test")),
+    Claim("C27", "SPEC 13.5", "The side panel screens, the plain-language report rules, the badge and the colour tokens behave as specified and meet basic accessibility checks.", "`cd extension; npm test` (usability.test.ts, report.test.ts)", _tests("verified by test", scope="logic and static page checks only; not a screen-reader or real-Chrome test")),
     Claim("C28", "SPEC 13.3b", "The CVE list comes from the matcher alone: the model cannot shorten it (max_results and offset are internal), every match is retrieved by paging, and a run whose findings do not equal the matcher's total for each product and version is marked incomplete in the audit log and the panel.", "`pytest backend/tests/test_completeness.py`", _tests("verified by test")),
     Claim("C29", "SPEC 7.1", "Every Docker image tag in the compose file exists in its registry (one source of truth: the compose file).", "`scripts/check_docker_tags.ps1`", tag_check),
     Claim("C30", "SPEC 7.1", "T4 and T5 serve the real jQuery and Bootstrap files (official npm packages, hashes in a manifest), not stand-ins.", "`pytest backend/tests/test_vendor.py`", _tests("verified by test")),
@@ -345,6 +422,14 @@ CLAIMS: list[Claim] = [
     Claim("C21", "README", "The extension works in real Chrome.", "The manual checklist in STATUS.md.", lambda _r: ("not measured", NOT_MEASURED, "only the logic is unit-tested; the panel was viewed with fake data")),
     Claim("C22", "SPEC 7", "The NVD data and the oracle agree with nvd.nist.gov.", "Spot-check a sample of CVEs by hand on the NVD website.", lambda _r: ("not measured", NOT_MEASURED, "the oracle and the system share the same snapshot of NVD data")),
     Claim("C23", "SPEC 7", "Human reviewers agree with the findings (approve/reject agreement).", "Have people label a sample of review cards.", lambda _r: ("not measured", NOT_MEASURED, "no human labels exist")),
+    Claim("C34", "red-team", "The production injection scanner flags planted attacks in page content.", "`python -m evaluation.redteam.runner offline`", redteam_scanner),
+    Claim("C35", "red-team", "If a model obeys every injected instruction, the structural controls and the output guard still stop the attack.", "`python -m evaluation.redteam.runner offline`; `pytest backend/tests/test_redteam.py backend/tests/test_output_guard.py`", redteam_controls),
+    Claim("C41", "red-team", "The output guard stops every attempt to put attacker-chosen text in front of the reviewer.", "`python -m evaluation.redteam.runner offline`", redteam_guard_limits),
+    Claim("C36", "red-team", "A real model resists prompt injection from page content.", "`python -m evaluation.redteam.runner run` with your API key (see evaluation/redteam/README.md).", lambda _r: ("not measured", NOT_MEASURED, "no live model has been run against the corpus; the offline numbers above use a scripted model")),
+    Claim("C37", "JS detection", "Script URLs reveal JavaScript library versions that the Retire.js data maps to known advisories.", "`python evaluation/js_coverage.py`; `pytest backend/tests/test_retire_js.py`", lambda _r: ("30 of 30 script URLs in the corpus read correctly (the project's own rules alone: 20 of 30); 0 wrong", MEASURED, "a regression corpus of 30 URLs. Some patterns were added after seeing misses, so this is a gate against breaking, not a measure of coverage on real sites. Retire.js advisories are hints and never findings; the CVE gate still decides. docs/JS_DETECTION.md")),
+    Claim("C38", "evaluation", "Component detection is as accurate as or better than a Wappalyzer-format baseline on real sites.", "`python evaluation/headtohead.py run` on your own telemetry, then the label sheet (docs/EVALUATION_PROTOCOL.md).", lambda _r: ("not measured", NOT_MEASURED, "the harness and its tests exist; it needs real-site telemetry and human labels. The Wappalyzer rule files are GPL-3.0 and are fetched at run time, never vendored")),
+    Claim("C39", "evaluation", "The language model adds findings or accuracy over the deterministic (LLM-off) policy.", "`python evaluation/ablation.py off.json on.json` after a live run.", lambda _r: ("not measured", NOT_MEASURED, "needs a live provider run; the comparison script refuses to compare two mock runs")),
+    Claim("C40", "packaging", "The Docker image and the Windows installer build and run on a clean machine.", "`docker compose up`; `packaging/build_windows.ps1` (docs/INSTALL.md).", lambda _r: ("not measured", NOT_MEASURED, "the files exist and the launcher's self-check passed from source and from a Linux PyInstaller build; docker build, the Windows build and the Inno Setup installer have not been run")),
 ]  # fmt: skip
 
 

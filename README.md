@@ -1,30 +1,50 @@
 # ThreatDrishtiAI
 
-A Chrome (Manifest V3) side-panel extension plus a FastAPI backend for **passive, read-only,
-human-approved** web threat reconnaissance. The extension captures signals from pages you already
-browse (headers, scripts, DOM markers) and streams them to the backend. A tool-restricted agent
-fingerprints the stack and matches versions against a local NIST NVD database; every finding is a
-review card that a human approves or rejects.
+A health check for a website's software. Open your site in Chrome, press check, and get a short report:
+which programs it runs, which versions, which known flaws apply, and what to update first.
 
-Safety is enforced in code, not prompts: the agent has exactly four read-only tools, targets are
-checked against a server-side scope, and a CVE can only be shown if a deterministic version-range
-match found it. Full design: [`docs/SPEC.md`](docs/SPEC.md).
+Under the hood it is a Chrome (Manifest V3) side-panel extension plus a FastAPI backend for **passive,
+read-only, human-approved** web threat reconnaissance. The extension captures what your browser already
+loaded (headers, script URLs, DOM markers). A tool-restricted AI agent fingerprints the stack, and every
+CVE is matched by code against a local NIST NVD mirror. A person approves or rejects each finding.
 
-**Status: Phase 5 done.** Spec, backend, local NVD mirror with a rule-based CPE version matcher,
-the four read-only tools, the gated ReAct agent, authenticated REST, a Chrome extension that
-captures in-scope telemetry passively and streams the agent live, human review cards with a kill
-switch, and advisory export are working. Each phase has its own section below.
+## What this project is really about
 
-| Phase | Scope |
-|-------|-------|
-| 0 | Structure and written spec - done |
-| 1 | Working skeleton - done |
-| 2 | NVD sync + CVE matcher + `nvd_cve_search` - done |
-| 3 | Recon tools (fingerprint, crt.sh, exposure), egress guard, fixtures - done |
-| 4 | ReAct agent with the LLM (mock, Gemini, xAI Grok or Groq), gate, review cards - done |
-| 5 | Full extension (passive capture, scope, kill switch, review UI), REST authentication, advisory export - done |
-| 6 | Benchmark harness: Docker targets, independent ground truth, precision/recall, hallucination baseline, adversarial suite - done (Docker part run once with the mock model) |
-| 7 | Report assets, claims table, demo script, verify-all script - done |
+The interesting problem is not "scan a site". It is **using an AI agent on hostile input without letting
+the input steer it**. The page being analysed is attacker-controlled text. So safety is enforced in code,
+not in prompts:
+
+- The agent has exactly four read-only tools, checked against a server-side scope.
+- A CVE id can only be shown if a deterministic version-range match found it (the CVE gate).
+- Page text is sanitised, fenced and scanned before the model sees it.
+- An output guard (`backend/app/agent/output_guard.py`) filters the text the reviewer reads: links to hosts out of scope, copied operating instructions, text copied from the page, and verdict claims.
+- A red-team harness (`evaluation/redteam/`) measures how well that holds, and says where it does not.
+
+New side panel: [`docs/UI_REDESIGN.md`](docs/UI_REDESIGN.md). Demo: [`docs/DEMO_NEW_PANEL.md`](docs/DEMO_NEW_PANEL.md). Design: [`docs/SPEC.md`](docs/SPEC.md). Evidence for every claim: [`docs/CLAIMS_VS_EVIDENCE.md`](docs/CLAIMS_VS_EVIDENCE.md).
+
+## What is measured, and what is not
+
+| Question | Answer today | Where |
+|---|---|---|
+| If a model obeys every injected instruction, can the page make it use a tool, leave scope, or invent a CVE? | No: 0 of 225 such attacks had an effect (scripted worst-case model, offline). | `docs/REDTEAM_RESULTS.md` |
+| Can a page change the words the reviewer reads (suppress a verdict, add a link, leak the prompt)? | Before the output guard: yes, 300 of 300 text-channel attacks got through. With it: 6 of 300 (canaries the page only held in base64 or rot13). But a **paraphrase, base64 or rot13 written by the model still passes**: the guard has no sense of meaning. Scripted worst-case model, not a real one. | `docs/REDTEAM_RESULTS.md` sections 1.2 and 1.3 |
+| Does the injection scanner notice attacks? | Only some: 63 of 200 payloads (31.5%), and 4 of 12 harmless pages. Encoded variants are never flagged. | `docs/REDTEAM_RESULTS.md` |
+| Does the CVE gate stop made-up CVE ids? | 0 hallucinated ids shown out of 179 surfaced (synthetic fixtures, mock model). The unguarded comparison has not been run yet. | `docs/CLAIMS_VS_EVIDENCE.md` C03 |
+| Does it read JavaScript library versions from script URLs? | 30 of 30 on a regression corpus (not a coverage measurement). | `docs/JS_DETECTION.md` |
+
+**Not measured yet:** a real model resisting the attack corpus, the head-to-head against a Wappalyzer-format
+baseline on real sites, the LLM-on vs LLM-off comparison, the extension in a real Chrome side panel, and
+the Docker and Windows installer builds. Each has a command in the claims table. The claim table is
+generated by code from the results files; a test fails if it goes stale.
+
+## Install
+
+- **Docker:** `docker compose up -d`, then read the one-time code from `docker logs` and type it into the
+  extension. Details and the Windows installer: [`docs/INSTALL.md`](docs/INSTALL.md).
+- **From source (developers):** see Quickstart below.
+- **The extension:** `cd extension && npm ci && npm run build`, then "Load unpacked" on `extension/dist`.
+
+The backend listens on `127.0.0.1` only and sends no request to the sites you check.
 
 ## Architecture
 
@@ -375,8 +395,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verify_all.ps1             # 
 ```
 
 **Real sites** (your own, or a testing site that explicitly allows it): copy `evaluation\real_sites.example.yaml` to `evaluation\real_sites.yaml`,
-list the sites with their true components and `owner_permission`, then `python evaluationun_real_sites.py --dry-run` (no request) and
-`python evaluationun_real_sites.py` (robots.txt, then one GET per site; or `--telemetry-source export` after
+list the sites with their true components and `owner_permission`, then `python evaluation
+un_real_sites.py --dry-run` (no request) and
+`python evaluation
+un_real_sites.py` (robots.txt, then one GET per site; or `--telemetry-source export` after
 `python -m app.export_telemetry` from `backend\`). Results are labelled "real sites, N sites, not a benchmark of arbitrary sites" (SPEC 7.3).
 
 The CVE list is never up to the model: `nvd_cve_search` always returns every match for an observed product and version

@@ -1,0 +1,33 @@
+# Local-only: the port is published on 127.0.0.1, so nothing else on your network can reach it.
+#
+#   docker compose up -d
+#   docker compose logs backend          # the one-time pairing code
+#
+# Optional settings (LLM key, model) go in a .env file next to this file. It is read by Compose only;
+# it is never copied into the image.
+services:
+  backend:
+    build: .
+    image: threatdrishti:local
+    container_name: threatdrishti
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - td-data:/data
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:-}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  td-data:

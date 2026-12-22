@@ -73,6 +73,10 @@ export interface AgentStatusPayload {
   tool_calls?: number;
   findings?: number;
   rejected_candidates?: number;
+  /** How many times the injection scanner flagged text from the inspected page. Absent on older backends. */
+  injection_flags?: number;
+  /** Sentences the backend's output guard removed from the AI's notes. */
+  guard_removals?: number;
   unresolved?: string[];
   /** True when findings do not cover every CVE the matcher returned (a system fault, never the model). */
   incomplete?: boolean;

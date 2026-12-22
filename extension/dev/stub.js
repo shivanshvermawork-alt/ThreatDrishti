@@ -4,7 +4,7 @@
   const params = new URLSearchParams(location.search);
   const store = {
     settings: { backendUrl: "http://localhost:8000", projectId: "default", apiToken: params.has("notoken") ? "" : "preview-token-0123456789abcdef" },
-    scope: { domains: ["t1.staging.example.test", "*.staging.example.org"], syncedAt: new Date().toISOString() },
+    scope: { domains: params.has("noscope") ? [] : ["mystore.example"], syncedAt: new Date().toISOString() },
     theme: params.get("theme") ?? "auto",
   };
   if (params.has("halted")) store.killSwitch = { halted: true, at: new Date().toISOString(), reason: "kill switch pressed" };
@@ -23,31 +23,47 @@
       },
       onChanged: { addListener: (l) => listeners.push(l) },
     },
+    tabs: { query: async () => [{ id: 1 }], reload: async () => { if (window.__replay) window.__replay(); } },
     permissions: { contains: async () => true, request: async () => true, remove: async () => true },
   };
 
-  const SEV = ["critical", "high", "medium", "low"];
+  // Demo data (synthetic): three programs with flaws, one program whose version is hidden.
+  const PROGRAMS = [
+    { tech: "Apache HTTP Server", version: "2.4.49", n: 15, fixed: "2.4.51", kevCount: 2, lower: "2.4.0", upper: "2.4.51", first: 41773 },
+    { tech: "jQuery", version: "3.4.1", n: 2, fixed: "3.5.0", kevCount: 0, lower: "1.2.0", upper: "3.5.0", first: 11022 },
+    { tech: "Bootstrap", version: "3.3.7", n: 23, fixed: "3.4.1", kevCount: 0, lower: "3.0.0", upper: "3.4.1", first: 14040 },
+  ];
+  const TEXTS = [
+    "A mistake in how the server reads web addresses lets a request reach files outside the website folder.",
+    "A crafted request can make the server run attacker-supplied commands.",
+    "Specially made requests can crash the server process.",
+    "A script injected into a page can read data it should not.",
+  ];
   const cards = [];
-  for (let i = 0; i < 40; i += 1) {
-    const sev = i < 3 ? "critical" : i < 18 ? "high" : i < 36 ? "medium" : "low";
-    const score = sev === "critical" ? 9.8 - i * 0.1 : sev === "high" ? 8.8 - (i % 12) * 0.1 : sev === "medium" ? 6.5 - (i % 10) * 0.1 : 3.7;
-    const id = `CVE-2021-${String(41773 + i)}`;
-    cards.push({
-      finding_id: `f${i}`, title: `Apache HTTP Server 2.4.49: ${id}`, severity: sev, cve_id: id,
-      cvss_v3_score: Math.round(score * 10) / 10, confidence: i % 9 === 8 ? 0.6 : 0.8, below_threshold: i % 9 === 8,
-      confidence_breakdown: {}, technology: "Apache HTTP Server", version: "2.4.49", status: i === 1 ? "approved" : i === 5 ? "rejected" : "pending",
-      matched_rule: { criteria: "cpe:2.3:a:apache:http_server:*:*:*:*:*:*:*:*", kind: "range", rule_id: 100 + i, summary: i % 2 ? "exact match on cpe:2.3:a:apache:http_server:2.4.49" : "range match on apache http_server (>= 2.4.0; < 2.4.51)", checks: i % 2 ? [{ bound: "version", limit: "2.4.49", satisfied: true }] : [{ bound: "versionStartIncluding", limit: "2.4.0", satisfied: true }, { bound: "versionEndExcluding", limit: "2.4.51", satisfied: true }] },
-      fixed_in: i % 2 ? { status: "no_fix_stated", version: "2.4.49", text: "no fixed version stated in NVD; at least newer than 2.4.49" } : { status: "fixed_in", version: "2.4.51", text: "fixed in: 2.4.51 or later" },
-      distro_caveat: "Distribution packages often backport security fixes without changing the upstream version number, so the observed version may already be patched even though the upstream range says it is affected.",
-      range_bar: { observed: "2.4.49", schematic: "not to scale", text: i % 2 ? "Observed 2.4.49 equals the single affected version 2.4.49." : "Observed 2.4.49 lies in the affected range from 2.4.0 (included) up to 2.4.51 (excluded).", ranges: [i % 2 ? { exact: true, lower: "2.4.49", lower_inclusive: true, upper: "2.4.49", upper_inclusive: true, position: null, text: "exact" } : { exact: false, lower: "2.4.0", lower_inclusive: true, upper: "2.4.51", upper_inclusive: false, position: 0.96, text: "range" }] },
-      created_at: new Date(Date.now() - i * 60000).toISOString(),
-      risk: { kev: i % 7 === 0 ? { status: "listed", text: "in the CISA KEV catalog (added 2026-10-01) [synthetic demo data]", ransomware: i === 0 ? "Known" : "Unknown" } : { status: "not_listed", text: "not in the CISA KEV catalog as of 2026-10-13" }, epss: i % 5 === 4 ? { status: "no_data", text: "no EPSS data" } : { status: "scored", percentile: Math.max(0.05, 0.99 - i * 0.02), score: 0.1, text: "EPSS demo value" } },
-      risk_explainers: { kev: "CISA's Known Exploited Vulnerabilities catalog lists flaws that have been exploited in real attacks.", epss: "EPSS is a statistical estimate of the probability that a flaw will be exploited in the next 30 days; it is an estimate, not a verdict." },
-      nvd_data_as_of: "2026-10-14T08:12:00+00:00", target_url: "http://t1.staging.example.test:8080/",
-      description: "A flaw was found in a change made to path normalization in Apache HTTP Server 2.4.49.\n\nWhy this was flagged: the observed version lies in an affected range. A match means the observed version lies in an affected range, not that the target is exploitable.",
-      evidence: [{ kind: "observed", source: "header", detail: "server: Apache/2.4.49 (Unix)", weight: 0.9 }, { kind: "exposure", detail: "a third-party index lists the same product (third-party data)" }],
-    });
-  }
+  let idx = 0;
+  PROGRAMS.forEach((prog, pi) => {
+    for (let i = 0; i < prog.n; i += 1, idx += 1) {
+      const listed = i < prog.kevCount;
+      const sev = listed ? (i === 0 ? "high" : "critical") : i < Math.ceil(prog.n * 0.3) ? "high" : i < prog.n * 0.6 ? "medium" : "low";
+      const score = listed ? (i === 0 ? 7.5 : 9.8) : sev === "high" ? 7.5 - i * 0.05 : sev === "medium" ? 5.3 : 3.7;
+      const id = `CVE-2021-${String(prog.first + i)}`;
+      cards.push({
+        finding_id: `f${idx}`, title: `${prog.tech} ${prog.version}: ${id}`, severity: sev, cve_id: id,
+        cvss_v3_score: Math.round(score * 10) / 10, confidence: 0.85, below_threshold: false,
+        confidence_breakdown: {}, technology: prog.tech, version: prog.version, status: "pending",
+        matched_rule: { criteria: "cpe", kind: "range", rule_id: 100 + idx, summary: `range match (>= ${prog.lower}; < ${prog.upper})`, checks: [{ bound: "versionStartIncluding", limit: prog.lower, satisfied: true }, { bound: "versionEndExcluding", limit: prog.upper, satisfied: true }] },
+        fixed_in: { status: "fixed_in", version: prog.fixed, text: `fixed in: ${prog.fixed} or later` },
+        distro_caveat: "Distribution packages often backport security fixes.",
+        range_bar: { observed: prog.version, schematic: "not to scale", text: `Observed ${prog.version} lies in the affected range from ${prog.lower} up to ${prog.upper} (excluded).`, ranges: [{ exact: false, lower: prog.lower, lower_inclusive: true, upper: prog.upper, upper_inclusive: false, position: 0.78, text: "range" }] },
+        created_at: new Date(Date.now() - idx * 60000).toISOString(),
+        risk: { kev: listed ? { status: "listed", text: "in the CISA KEV catalog [synthetic demo data]", ransomware: "Unknown" } : { status: "not_listed", text: "not in the CISA KEV catalog" }, epss: { status: "scored", percentile: Math.max(0.05, 0.95 - idx * 0.02), score: 0.1, text: "EPSS demo value" } },
+        risk_explainers: { kev: "CISA's Known Exploited Vulnerabilities catalog lists flaws that have been exploited in real attacks.", epss: "EPSS is a statistical estimate of the probability that a flaw will be exploited in the next 30 days; it is an estimate, not a verdict." },
+        nvd_data_as_of: "2026-10-14T08:12:00+00:00", target_url: "https://mystore.example/",
+        description: `${TEXTS[(idx + pi) % TEXTS.length]} More detail follows in the full record.\n\nWhy this was flagged: the observed version lies in an affected range.`,
+        evidence: [{ kind: "observed", source: "header", detail: `${prog.tech} ${prog.version}`, weight: 0.9 }],
+      });
+    }
+  });
 
   function envelope(type, payload) { return JSON.stringify({ type, session_id: "preview-session", seq: ++envelope.n, timestamp: new Date().toISOString(), payload }); }
   envelope.n = 0;
@@ -63,7 +79,7 @@
       return json({ detail: "That code is not right.", reason: "wrong", retry_after: 0 }, 401);
     }
     if (u.endsWith("/api/session")) return json({ token: "t", token_type: "bearer", session_id: "preview-session", project_id: "default", expires_at: new Date(Date.now() + 1.8e6).toISOString(), ttl_seconds: 1800 });
-    if (u.endsWith("/findings")) return json({ findings: params.has("empty") ? [] : cards });
+    if (u.endsWith("/findings")) return json({ findings: params.has("empty") || params.has("scanning") ? [] : cards });
     if (u.endsWith("/scope")) { const body = JSON.parse(init.body); return json({ id: "default", name: "Default", scope: { allowed_domains: body.allowed_domains, allowed_cidrs: body.allowed_cidrs }, created_at: new Date().toISOString() }); }
     if (u.includes("/export")) return new Response("# Vulnerability advisories\n", { status: 200 });
     return json({ id: "default", name: "Default", scope: { allowed_domains: store.scope.domains, allowed_cidrs: ["10.20.0.0/24"] }, created_at: new Date().toISOString() });
@@ -88,20 +104,23 @@
     reply(type, payload) { this.onmessage && this.onmessage({ data: envelope(type, payload) }); }
     close() { this.readyState = 3; }
     play() {
+      window.__replay = () => this.play();
+      const url = "https://mystore.example/";
+      const techs = [{ name: "Apache HTTP Server", version: "2.4.49", category: "web-server" }, { name: "jQuery", version: "3.4.1", category: "js-library" }, { name: "Bootstrap", version: "3.3.7", category: "css-framework" }, { name: "nginx", version: null, category: "web-server" }];
       const steps = [
-        ["agent_status", { state: "started", url: "http://t1.staging.example.test:8080/", max_rounds: 5, provider: "mock" }],
+        ["agent_status", { state: "started", url, max_rounds: 5, provider: "mock" }],
         ["agent_thought", { round: 1, text: "Fingerprint the page first, using only the telemetry the browser already captured." }],
-        ["tool_call", { call_id: "c1", round: 1, tool: "fingerprint_technologies", arguments: { url: "http://t1.staging.example.test:8080/" } }],
-        ["tool_result", { call_id: "c1", tool: "fingerprint_technologies", status: "ok", result: { technologies: [{ name: "Apache HTTP Server", version: "2.4.49" }], mode: "local" } }],
+        ["tool_call", { call_id: "c1", round: 1, tool: "fingerprint_technologies", arguments: { url } }],
+        ["tool_result", { call_id: "c1", tool: "fingerprint_technologies", status: "ok", result: { technologies: techs, mode: "local" } }],
         ["round_summary", { round: 1, max_rounds: 5, confidence: 0.4, open_hypotheses: 1, tool_calls_used: 1, stop_threshold: 0.8 }],
-        ["agent_thought", { round: 2, text: "Apache 2.4.49 was observed in the Server header. Ask NVD which CVEs cover that exact version." }],
         ["tool_call", { call_id: "c2", round: 2, tool: "nvd_cve_search", arguments: { vendor: "apache", product: "http_server", version: "2.4.49" } }],
-        ["tool_result", { call_id: "c2", tool: "nvd_cve_search", status: "ok", result: { lookup_status: "ok", total_matches: 88, source: "nvd_local" } }],
+        ["tool_result", { call_id: "c2", tool: "nvd_cve_search", status: "ok", result: { lookup_status: "ok", total_matches: 40, source: "nvd_local" } }],
         ["round_summary", { round: 2, max_rounds: 5, confidence: 0.8, open_hypotheses: 0, tool_calls_used: 2, stop_threshold: 0.8 }],
-        ["agent_thought", { round: 2, text: "[system] Run finished (converged) after 2 round(s): 40 finding(s) for review, 1 candidate CVE id(s) rejected by the gate." }],
-        ["agent_status", { state: "finished", status: "completed", stop_reason: "converged", rounds: 2, max_rounds: 5, tool_calls: 2, findings: 40, rejected_candidates: 1, unresolved: [] }],
+        ...cards.map((c) => ["review_card", c]),
+        ["agent_status", { state: "finished", status: "completed", stop_reason: "converged", rounds: 2, max_rounds: 5, tool_calls: 2, findings: cards.length, rejected_candidates: 1, injection_flags: params.has("noflags") ? undefined : 2, unresolved: [] }],
       ];
-      steps.forEach(([type, payload], i) => setTimeout(() => this.reply(type, payload), i * 350));
+      const hold = params.has("scanning") ? steps.length - cards.length - 4 : steps.length;
+      steps.slice(0, hold).forEach(([type, payload], i) => setTimeout(() => this.reply(type, payload), i * 120));
     }
   }
   window.WebSocket = Object.assign(FakeSocket, { OPEN: 1, CONNECTING: 0, CLOSING: 2, CLOSED: 3 });

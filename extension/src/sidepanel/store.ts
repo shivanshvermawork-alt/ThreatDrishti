@@ -54,6 +54,12 @@ export interface RunState {
   findings: number;
   /** The completeness check failed: findings do not cover every matched CVE. */
   incomplete: boolean;
+  /** Injection-scanner hits on the page, as the backend counted them. Null when it did not say. */
+  injectionFlags: number | null;
+  /** Sentences the output guard removed from the AI's notes (0 when none or not reported). */
+  guardRemovals: number;
+  /** When the run finished (the server's timestamp). */
+  finishedAt: string | null;
 }
 
 export interface SessionInfo {
@@ -91,6 +97,9 @@ export const IDLE_RUN: RunState = {
   stopReason: null,
   findings: 0,
   incomplete: false,
+  injectionFlags: null,
+  guardRemovals: 0,
+  finishedAt: null,
 };
 
 export function initialState(): AppState {
@@ -205,6 +214,9 @@ export function applyEnvelope(state: AppState, envelope: Envelope): AppState {
         stopReason: p.stop_reason ?? null,
         findings: p.findings ?? state.run.findings,
         incomplete: p.incomplete === true,
+        injectionFlags: typeof p.injection_flags === "number" && p.injection_flags >= 0 ? Math.floor(p.injection_flags) : null,
+        guardRemovals: typeof p.guard_removals === "number" && p.guard_removals > 0 ? Math.floor(p.guard_removals) : 0,
+        finishedAt: at,
         round: p.rounds ?? state.run.round,
         toolCalls: p.tool_calls ?? state.run.toolCalls,
       };

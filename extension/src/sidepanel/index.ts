@@ -28,7 +28,7 @@ import { ReactStreamClient, type ConnectionStatus } from "./connection";
 import { byId, downloadBlob, toast } from "./dom";
 import { groundingView } from "./grounding";
 import { buildReport, detectedFromStream, summaryText, type ProgramRow } from "./report";
-import { scanSteps, screenFor, tamperTile, type Screen } from "./screens";
+import { cardsForSite, scanSteps, screenFor, tamperTile, type Screen } from "./screens";
 import {
   IDLE_RUN,
   applyEnvelope,
@@ -120,7 +120,7 @@ function baseScreen(hasFindings: boolean): Screen {
 }
 
 function render(): void {
-  const cards = cardList(state);
+  const cards = cardsForSite(cardList(state), state.target);
   const model = buildReport(cards, detectedFromStream(state.stream));
   let screen = baseScreen(cards.length > 0);
   const program = screen === "issue" ? model.programs.find((p) => p.key === issueKey && p.flaws > 0) : undefined;
@@ -582,7 +582,7 @@ async function recheckActiveTab(): Promise<void> {
 }
 
 function reportParts(): { model: ReturnType<typeof buildReport>; pending: number } {
-  const cards = cardList(state);
+  const cards = cardsForSite(cardList(state), state.target);
   return { model: buildReport(cards, detectedFromStream(state.stream)), pending: cards.filter((c) => c.status === "pending").length };
 }
 

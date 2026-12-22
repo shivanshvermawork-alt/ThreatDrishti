@@ -2,7 +2,8 @@
 // AppState and a few flags, so the rules can be tested without a DOM.
 
 import { detectedFromStream } from "./report";
-import type { AppState } from "./store";
+import { hostFromUrl, type AppState } from "./store";
+import type { ReviewCardPayload } from "../shared/protocol";
 
 export type Screen = "connect" | "add" | "scanning" | "report" | "issue" | "settings";
 
@@ -158,4 +159,20 @@ export function checkedAtText(when: Date | null, now: Date): string {
   const hh = String(when.getHours()).padStart(2, "0");
   const mm = String(when.getMinutes()).padStart(2, "0");
   return sameDay ? `Checked today at ${hh}:${mm}` : `Checked ${when.toLocaleDateString([], { day: "numeric", month: "short" })} at ${hh}:${mm}`;
+}
+
+/**
+ * Only the cards that belong to the site being reported on. The app keeps every saved finding of the
+ * project, so without this a report for one site would list the flaws saved from earlier sites.
+ * With no known target yet, or a card with no address, nothing is dropped.
+ */
+export function cardsForSite(
+  cards: readonly ReviewCardPayload[],
+  target: string | null,
+): ReviewCardPayload[] {
+  if (!target) return [...cards];
+  return cards.filter((card) => {
+    const host = hostFromUrl(card.target_url);
+    return host === null || host === target;
+  });
 }

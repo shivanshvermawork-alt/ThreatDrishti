@@ -13,7 +13,7 @@ import {
   summaryText,
   urgencyOf,
 } from "../src/sidepanel/report";
-import { checkedAtText, scanSteps, screenFor, tamperTile, type ScreenInput } from "../src/sidepanel/screens";
+import { cardsForSite, checkedAtText, scanSteps, screenFor, tamperTile, type ScreenInput } from "../src/sidepanel/screens";
 import { applyEnvelope, initialState, pushItem, type AppState } from "../src/sidepanel/store";
 import type { Envelope } from "../src/shared/protocol";
 
@@ -332,5 +332,25 @@ describe("checkedAtText", () => {
     const now = new Date(2026, 11, 22, 12, 0);
     assert.equal(checkedAtText(new Date(2026, 11, 22, 0, 44), now), "Checked today at 00:44");
     assert.equal(checkedAtText(null, now), "Not checked yet");
+  });
+});
+
+describe("one report per site", () => {
+  const dvwa = card({ finding_id: "a", target_url: "http://dvwa.localhost:19001/login.php" });
+  const crex = card({ finding_id: "b", target_url: "https://crex.com/" });
+  const unknown = card({ finding_id: "c", target_url: null });
+
+  it("drops saved findings that belong to other sites", () => {
+    const kept = cardsForSite([dvwa, crex, unknown], "crex.com");
+    assert.deepEqual(kept.map((c) => c.finding_id), ["b", "c"]);
+  });
+
+  it("matches the port too, so two local apps stay apart", () => {
+    assert.deepEqual(cardsForSite([dvwa, crex], "dvwa.localhost:19001").map((c) => c.finding_id), ["a"]);
+    assert.deepEqual(cardsForSite([dvwa, crex], "dvwa.localhost:8080").map((c) => c.finding_id), []);
+  });
+
+  it("keeps everything until a target is known", () => {
+    assert.equal(cardsForSite([dvwa, crex], null).length, 2);
   });
 });

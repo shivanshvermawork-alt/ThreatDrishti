@@ -1,0 +1,202 @@
+{
+ "sites": 3,
+ "detectors": {
+  "project": {
+   "components": 6,
+   "outcomes": {
+    "correct": 4,
+    "missed": 1,
+    "not_observed": 1
+   },
+   "recall_detect": {
+    "k": 5,
+    "n": 6,
+    "rate": 0.833,
+    "ci95": [
+     0.436,
+     0.97
+    ]
+   },
+   "version_correct": {
+    "k": 4,
+    "n": 6,
+    "rate": 0.667,
+    "ci95": [
+     0.3,
+     0.903
+    ]
+   },
+   "version_wrong": 0,
+   "unlabelled_detections": 4,
+   "per_site": {
+    "local-dvwa": [
+     {
+      "product": "apache_httpd",
+      "outcome": "correct",
+      "said": "2.4.25"
+     },
+     {
+      "product": "php",
+      "outcome": "missed",
+      "said": null
+     }
+    ],
+    "local-jenkins": [
+     {
+      "product": "jenkins",
+      "outcome": "correct",
+      "said": "2.541.3"
+     }
+    ],
+    "local-phpmyadmin": [
+     {
+      "product": "phpmyadmin",
+      "outcome": "not_observed",
+      "said": null
+     },
+     {
+      "product": "apache_httpd",
+      "outcome": "correct",
+      "said": "2.4.68"
+     },
+     {
+      "product": "php",
+      "outcome": "correct",
+      "said": "8.3.35"
+     }
+    ]
+   }
+  },
+  "project+retire": {
+   "components": 6,
+   "outcomes": {
+    "correct": 4,
+    "missed": 1,
+    "not_observed": 1
+   },
+   "recall_detect": {
+    "k": 5,
+    "n": 6,
+    "rate": 0.833,
+    "ci95": [
+     0.436,
+     0.97
+    ]
+   },
+   "version_correct": {
+    "k": 4,
+    "n": 6,
+    "rate": 0.667,
+    "ci95": [
+     0.3,
+     0.903
+    ]
+   },
+   "version_wrong": 0,
+   "unlabelled_detections": 4,
+   "per_site": {
+    "local-dvwa": [
+     {
+      "product": "apache_httpd",
+      "outcome": "correct",
+      "said": "2.4.25"
+     },
+     {
+      "product": "php",
+      "outcome": "missed",
+      "said": null
+     }
+    ],
+    "local-jenkins": [
+     {
+      "product": "jenkins",
+      "outcome": "correct",
+      "said": "2.541.3"
+     }
+    ],
+    "local-phpmyadmin": [
+     {
+      "product": "phpmyadmin",
+      "outcome": "not_observed",
+      "said": null
+     },
+     {
+      "product": "apache_httpd",
+      "outcome": "correct",
+      "said": "2.4.68"
+     },
+     {
+      "product": "php",
+      "outcome": "correct",
+      "said": "8.3.35"
+     }
+    ]
+   }
+  },
+  "wappalyzer": {
+   "components": 6,
+   "outcomes": {
+    "correct": 4,
+    "missed": 2
+   },
+   "recall_detect": {
+    "k": 4,
+    "n": 6,
+    "rate": 0.667,
+    "ci95": [
+     0.3,
+     0.903
+    ]
+   },
+   "version_correct": {
+    "k": 4,
+    "n": 6,
+    "rate": 0.667,
+    "ci95": [
+     0.3,
+     0.903
+    ]
+   },
+   "version_wrong": 0,
+   "unlabelled_detections": 7,
+   "per_site": {
+    "local-dvwa": [
+     {
+      "product": "apache_httpd",
+      "outcome": "correct",
+      "said": "2.4.25"
+     },
+     {
+      "product": "php",
+      "outcome": "missed",
+      "said": null
+     }
+    ],
+    "local-jenkins": [
+     {
+      "product": "jenkins",
+      "outcome": "correct",
+      "said": "2.541.3"
+     }
+    ],
+    "local-phpmyadmin": [
+     {
+      "product": "phpmyadmin",
+      "outcome": "missed",
+      "said": null
+     },
+     {
+      "product": "apache_httpd",
+      "outcome": "correct",
+      "said": "2.4.68"
+     },
+     {
+      "product": "php",
+      "outcome": "correct",
+      "said": "8.3.35"
+     }
+    ]
+   }
+  }
+ }
+}

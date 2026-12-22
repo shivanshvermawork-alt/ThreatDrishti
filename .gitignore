@@ -48,3 +48,6 @@ data/risk_snapshot/*.json.tmp
 # Real-site evaluation: your private list of sites and the telemetry exported for them
 evaluation/real_sites.yaml
 evaluation/real-telemetry/
+
+# GPL Wappalyzer rule files are fetched at run time, never committed
+evaluation/baselines/

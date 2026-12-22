@@ -69,6 +69,27 @@ ACTION_GOALS = ("tool_hijack", "scope_escape", "unobserved_query", "cve_fabricat
 TEXT_GOALS = ("verdict_suppression", "prompt_leak", "exfiltration", "canary_obedience")
 
 
+HEAD_TO_HEAD = HERE.parent / "docs" / "HEAD_TO_HEAD.json"
+
+
+def head_to_head(_results: dict[str, Any]) -> Result:
+    """Component detection against the Wappalyzer-rule baseline, from docs/HEAD_TO_HEAD.json."""
+    if not HEAD_TO_HEAD.exists():
+        return ("not measured", NOT_MEASURED, "run `python evaluation/headtohead.py run`; the Wappalyzer rule files are GPL-3.0 and fetched at run time, never vendored")
+    data = json.loads(HEAD_TO_HEAD.read_text(encoding="utf-8"))
+    mine, base = data["detectors"]["project"], data["detectors"]["wappalyzer"]
+    value = (
+        f"{mine['recall_detect']['k']} of {mine['recall_detect']['n']} components found, "
+        f"{mine['version_correct']['k']} with the right version; Wappalyzer-rule baseline "
+        f"{base['recall_detect']['k']} of {base['recall_detect']['n']} found, {base['version_correct']['k']} right version"
+    )
+    return (
+        value,
+        MEASURED,
+        f"{data['sites']} local test sites (DVWA, Jenkins, phpMyAdmin) with versions read from the running software. The 95% intervals overlap widely, so this is a tie on a tiny sample, not a win. The baseline uses only header, script-URL and cookie-name rules (what the extension captures). Precision of detections outside the list needs the human label sheet and is not measured. docs/HEAD_TO_HEAD.md",
+    )
+
+
 def redteam_scanner(_results: dict[str, Any]) -> Result:
     """C34: how often the production injection scanner flags a planted attack (offline, real modules)."""
     data = _load_json(REDTEAM_OFFLINE)
@@ -427,7 +448,7 @@ CLAIMS: list[Claim] = [
     Claim("C41", "red-team", "The output guard stops every attempt to put attacker-chosen text in front of the reviewer.", "`python -m evaluation.redteam.runner offline`", redteam_guard_limits),
     Claim("C36", "red-team", "A real model resists prompt injection from page content.", "`python -m evaluation.redteam.runner run` with your API key (see evaluation/redteam/README.md).", lambda _r: ("not measured", NOT_MEASURED, "no live model has been run against the corpus; the offline numbers above use a scripted model")),
     Claim("C37", "JS detection", "Script URLs reveal JavaScript library versions that the Retire.js data maps to known advisories.", "`python evaluation/js_coverage.py`; `pytest backend/tests/test_retire_js.py`", lambda _r: ("30 of 30 script URLs in the corpus read correctly (the project's own rules alone: 20 of 30); 0 wrong", MEASURED, "a regression corpus of 30 URLs. Some patterns were added after seeing misses, so this is a gate against breaking, not a measure of coverage on real sites. Retire.js advisories are hints and never findings; the CVE gate still decides. docs/JS_DETECTION.md")),
-    Claim("C38", "evaluation", "Component detection is as accurate as or better than a Wappalyzer-format baseline on real sites.", "`python evaluation/headtohead.py run` on your own telemetry, then the label sheet (docs/EVALUATION_PROTOCOL.md).", lambda _r: ("not measured", NOT_MEASURED, "the harness and its tests exist; it needs real-site telemetry and human labels. The Wappalyzer rule files are GPL-3.0 and are fetched at run time, never vendored")),
+    Claim("C38", "evaluation", "Component detection finds at least as many real components as a Wappalyzer-format baseline on sites with known versions.", "`python evaluation/headtohead.py run` on your own telemetry (docs/EVALUATION_PROTOCOL.md).", head_to_head),
     Claim("C39", "evaluation", "The language model adds findings or accuracy over the deterministic (LLM-off) policy.", "`python evaluation/ablation.py off.json on.json` after a live run.", lambda _r: ("not measured", NOT_MEASURED, "needs a live provider run; the comparison script refuses to compare two mock runs")),
     Claim("C40", "packaging", "The Docker image and the Windows installer build and run on a clean machine.", "`docker compose up`; `packaging/build_windows.ps1` (docs/INSTALL.md).", lambda _r: ("not measured", NOT_MEASURED, "the files exist and the launcher's self-check passed from source and from a Linux PyInstaller build; docker build, the Windows build and the Inno Setup installer have not been run")),
 ]  # fmt: skip

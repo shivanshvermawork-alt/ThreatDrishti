@@ -164,15 +164,28 @@ export function checkedAtText(when: Date | null, now: Date): string {
 /**
  * Only the cards that belong to the site being reported on. The app keeps every saved finding of the
  * project, so without this a report for one site would list the flaws saved from earlier sites.
- * With no known target yet, or a card with no address, nothing is dropped.
+ * With no live target yet (right after the panel opens) the newest saved site is used. A card with
+ * no address is always kept.
  */
 export function cardsForSite(
   cards: readonly ReviewCardPayload[],
   target: string | null,
 ): ReviewCardPayload[] {
-  if (!target) return [...cards];
+  const site = target ?? newestHost(cards);
+  if (!site) return [...cards];
   return cards.filter((card) => {
     const host = hostFromUrl(card.target_url);
-    return host === null || host === target;
+    return host === null || host === site;
   });
+}
+
+function newestHost(cards: readonly ReviewCardPayload[]): string | null {
+  let best: { host: string; at: number } | null = null;
+  for (const card of cards) {
+    const host = hostFromUrl(card.target_url);
+    const at = Date.parse(card.created_at ?? "");
+    if (host === null || Number.isNaN(at)) continue;
+    if (best === null || at > best.at) best = { host, at };
+  }
+  return best?.host ?? null;
 }

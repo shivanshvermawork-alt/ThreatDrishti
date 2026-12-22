@@ -350,7 +350,13 @@ describe("one report per site", () => {
     assert.deepEqual(cardsForSite([dvwa, crex], "dvwa.localhost:8080").map((c) => c.finding_id), []);
   });
 
-  it("keeps everything until a target is known", () => {
-    assert.equal(cardsForSite([dvwa, crex], null).length, 2);
+  it("uses the newest saved site until a live target is known", () => {
+    const older = card({ finding_id: "o", target_url: "http://dvwa.localhost:19001/", created_at: "2026-12-22T10:00:00Z" });
+    const newer = card({ finding_id: "n", target_url: "https://crex.com/", created_at: "2026-12-22T16:00:00Z" });
+    assert.deepEqual(cardsForSite([older, newer], null).map((c) => c.finding_id), ["n"]);
+  });
+
+  it("keeps everything when no card has a usable address or time", () => {
+    assert.equal(cardsForSite([unknown], null).length, 1);
   });
 });
